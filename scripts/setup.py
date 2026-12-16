@@ -7,10 +7,14 @@ from tempfile import TemporaryDirectory
 
 LOCAL = Path(__file__).resolve().parents[1] / "local"
 WILOR_REV = "fcb911312a38fa8badd30d9656a167485d61b8f9"
-WEIGHTS = (
+WILOR_WEIGHTS_URL = (
     "https://huggingface.co/spaces/rolpotamias/WiLoR/resolve/"
     "99fe3d7acff8104ecca1055df7467709506c2fa6/pretrained_models"
 )
+WILOR_CHECKSUMS = {
+    "detector.pt": "5ef3df44e42d2db52d4ffe91f83a22ce9925e2acc9abebf453f2c5d22e380033",
+    "wilor_final.ckpt": "3e97aafc7dd08d883a4cc5a027df61fdb6fda6136dbd1319405413862ada6bb2",
+}
 
 
 def verify(path: Path, sha256: str) -> None:
@@ -86,16 +90,8 @@ def prepare_wilor() -> None:
     )
     unpack_wilor(archive, source)
     weights = source / "pretrained_models"
-    fetch(
-        weights / "detector.pt",
-        f"{WEIGHTS}/detector.pt",
-        "5ef3df44e42d2db52d4ffe91f83a22ce9925e2acc9abebf453f2c5d22e380033",
-    )
-    fetch(
-        weights / "wilor_final.ckpt",
-        f"{WEIGHTS}/wilor_final.ckpt",
-        "3e97aafc7dd08d883a4cc5a027df61fdb6fda6136dbd1319405413862ada6bb2",
-    )
+    for name, digest in WILOR_CHECKSUMS.items():
+        fetch(weights / name, f"{WILOR_WEIGHTS_URL}/{name}", digest)
     print("Verified the WiLoR archive and both model files.")
     mano = source / "mano_data" / "MANO_RIGHT.pkl"
     if not mano.is_file():

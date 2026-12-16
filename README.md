@@ -1,8 +1,9 @@
 # Music as a Testbed for Visual Perception of Fast Human Motion
 
-How accurately can a single camera track a fingertip as a musician plays faster?
-The first experiment uses short RGB videos. Measuring when a note starts will
-require synchronized MIDI from the instrument.
+Can a camera tell which notes a musician plays and when? The first experiment
+uses short RGB videos to see how accurately one camera can track a fingertip
+as the player speeds up. Measuring note timing will require synchronized MIDI
+from the instrument.
 
 ## Run locally
 
@@ -14,13 +15,13 @@ with `brew install uv ffmpeg`. From the repository root, run
 ```sh
 uv sync --locked
 uv run --locked python scripts/setup.py
-uv run --locked python -m unittest discover -s tests
+uv run --locked python -m unittest
 ```
 
 uv manages Python 3.12. The setup script downloads a [MediaPipe hand model and
 sample](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/python)
-and checks that it finds 21 landmarks on one hand. The tests use a generated
-video, so no camera, GPU or personal recording is required.
+and checks that it finds 21 landmarks on one hand. The tests generate their
+own clips. They run without a camera, a GPU or personal recordings.
 
 ## Prepare a clip
 
@@ -31,13 +32,14 @@ uv run --locked python scripts/frames.py local/inputs/take01.mov local/runs/take
 ```
 
 Each PNG has a row in `frames.csv`. Multiply `pts` by `time_base` to get the
-original presentation time in seconds. Keep this table even when a model misses
-a hand. The exporter stops on missing or non-increasing timestamps.
+original presentation time in seconds. Use the table to count missed detections.
+The exporter rejects missing or non-increasing timestamps. For MOV and MP4
+files, it also checks for missing video packets when the file provides a count.
 
 ## Run WiLoR on Linux
 
 Use x86-64 Linux with glibc 2.28 or newer, an NVIDIA driver that supports
-CUDA 12.8, and OpenGL with EGL. Install Git, curl and uv. Prepare the separate
+CUDA 12.8, and OpenGL 4.1 with EGL. Install Git, curl and uv. Prepare the separate
 environment on a lab workstation with space for PyTorch, CUDA and 2.6 GB of
 model files.
 
