@@ -1,0 +1,27 @@
+[project]
+name = "fyp-wilor"
+version = "0.1.0"
+description = "WiLoR single-image inference on an NVIDIA GPU"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "chumpy @ git+https://github.com/mattloper/chumpy@580566eafc9ac68b2614b64d6f7aaa84eebb70da",
+    "dill",
+    "numpy==1.26.4",
+    "opencv-python==4.11.0.86",
+    "pyrender==0.1.45",
+    "pytorch-lightning==2.5.5",
+    "scikit-image==0.24.0",
+    "smplx==0.1.28",
+    "timm==0.9.16",
+    "torch==2.8.0",
+    "torchvision==0.23.0",
+    "ultralytics==8.3.203",
+    "yacs==0.1.8",
+]
+
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+# Chumpy imports pip to parse requirements in setup.py.
+[tool.uv.extra-build-dependencies]
+chumpy = ["pip==24.3.1"]

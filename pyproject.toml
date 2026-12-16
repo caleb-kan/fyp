@@ -1,0 +1,16 @@
+[project]
+name = "fyp"
+version = "0.1.0"
+description = "Music as a Testbed for Visual Perception of Fast Human Motion"
+requires-python = ">=3.12,<3.13"
+dependencies = ["mediapipe==1.4.0"]
+
+[dependency-groups]
+dev = ["ruff"]
+
+[tool.ruff]
+line-length = 96
+extend-exclude = ["local"]
+
+[tool.ruff.lint]
+extend-select = ["I", "UP"]
