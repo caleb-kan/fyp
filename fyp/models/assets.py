@@ -4,7 +4,8 @@ import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-LOCAL = Path(__file__).resolve().parents[2] / "local"
+from fyp import LOCAL
+
 WILOR_REV = "fcb911312a38fa8badd30d9656a167485d61b8f9"
 WILOR_WEIGHTS_URL = (
     "https://huggingface.co/spaces/rolpotamias/WiLoR/resolve/"

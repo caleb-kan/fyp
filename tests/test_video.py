@@ -17,7 +17,11 @@ from fyp.video.frames import display_image, export_frames
 class VideoTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
-        self.output = self.root / "output"
+        local = self.root / "local"
+        self.enterContext(patch("fyp.video.frames.LOCAL", local))
+        self.runs = local / "runs"
+        self.runs.mkdir(parents=True)
+        self.output = self.runs / "output"
         self.load = self.enterContext(patch("fyp.pipeline.load_wilor"))
         self.load.return_value.side_effect = lambda images: [[] for _ in images]
 
@@ -95,7 +99,7 @@ class VideoTest(unittest.TestCase):
 
     def test_export_matches_model_inputs_for_rotated_and_mirrored_video(self):
         video = self.rotate_and_mirror(self.clip("-video_track_timescale", "1000"))
-        export = self.root / "frames"
+        export = self.runs / "frames"
         export_frames(video, export)
         process_video(video, self.output, batch_size=3)
 
@@ -153,7 +157,7 @@ class VideoTest(unittest.TestCase):
             file.truncate(video.stat().st_size - 2)
         for operation in (export_frames, process_video):
             with self.subTest(operation=operation.__name__):
-                output = self.root / operation.__name__
+                output = self.runs / operation.__name__
                 with av.logging.Capture(), self.assertRaises((ValueError, av.FFmpegError)):
                     operation(video, output)
                 self.assertFalse(output.exists())
@@ -172,17 +176,48 @@ class VideoTest(unittest.TestCase):
         self.assertFalse(self.output.exists())
 
     def test_invalid_batch_size_does_not_load_the_model(self):
+        video = self.clip()
         with self.assertRaisesRegex(ValueError, "Batch size"):
-            process_video(self.clip(), self.output, batch_size=0)
+            process_video(video, self.output, batch_size=0)
         self.load.assert_not_called()
         self.assertFalse(self.output.exists())
+
+    def test_unsafe_run_names_are_rejected_before_inference(self):
+        video = self.clip()
+        for name in ("..", ".hidden", "a/b", "a\\b", "invalid name"):
+            output = self.runs / name
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "local/runs/"):
+                process_video(video, output)
+        self.load.assert_not_called()
+        self.assertEqual(list(self.runs.iterdir()), [])
+
+    def test_broken_output_symlink_is_preserved(self):
+        video = self.clip()
+        target = self.root / "missing"
+        self.output.symlink_to(target)
+        with self.assertRaises(FileExistsError):
+            process_video(video, self.output)
+        self.assertEqual(self.output.readlink(), target)
+        self.assertFalse(target.exists())
+        self.load.assert_not_called()
+
+    def test_failed_publish_releases_the_run_name(self):
+        video = self.clip()
+        with (
+            patch.object(Path, "replace", side_effect=OSError("rename failed")),
+            self.assertRaisesRegex(OSError, "rename failed"),
+        ):
+            export_frames(video, self.output)
+        self.assertEqual(list(self.runs.iterdir()), [])
+        export_frames(video, self.output)
+        self.assertTrue((self.output / "frames.csv").is_file())
 
     def test_failed_run_never_publishes_or_replaces_output(self):
         video = self.clip()
         self.load.return_value.side_effect = [[[], []], RuntimeError("inference failed")]
         with self.assertRaisesRegex(RuntimeError, "inference failed"):
             process_video(video, self.output, batch_size=2)
-        self.assertEqual(list(self.root.iterdir()), [video])
+        self.assertEqual(list(self.runs.iterdir()), [])
         self.output.mkdir()
         saved = self.output / "frames.csv"
         saved.write_text("keep")

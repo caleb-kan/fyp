@@ -7,7 +7,8 @@ from itertools import batched
 
 import numpy as np
 
-from fyp.models import assets
+from fyp import LOCAL
+from fyp.models.assets import prepare_wilor
 
 
 @dataclass
@@ -24,6 +25,21 @@ def project(xyz: np.ndarray, image_size: np.ndarray, focal_length: float) -> np.
     return xyz[:, :2] / xyz[:, 2:] * focal_length + image_size / 2
 
 
+def _detect_crops(images, detector, cfg, dataset_type):
+    import torch
+
+    if not images:
+        return
+    results = detector(images, conf=0.3, verbose=False)
+    boxes = [result.boxes.data for result in results]
+    per_frame = torch.cat(boxes).cpu().split([len(box) for box in boxes])
+    for frame, (image, rows) in enumerate(zip(images, per_frame, strict=True)):
+        data = rows.numpy()
+        dataset = dataset_type(cfg, image, data[:, :4], data[:, 5], rescale_factor=2.0)
+        for index, confidence in enumerate(data[:, 4]):
+            yield frame, float(confidence), dataset[index]
+
+
 def load_wilor() -> Callable[[list[np.ndarray]], list[list[Hand]]]:
     try:
         import torch
@@ -33,13 +49,13 @@ def load_wilor() -> Callable[[list[np.ndarray]], list[list[Hand]]]:
 
     if not torch.cuda.is_available():
         raise RuntimeError("WiLoR requires an NVIDIA GPU with CUDA.")
-    root = assets.LOCAL / "WiLoR"
+    root = LOCAL / "WiLoR"
     mano = root / "mano_data" / "MANO_RIGHT.pkl"
     if not mano.is_file() or not mano.stat().st_size:
         raise FileNotFoundError(f"Place your licensed MANO file at {mano}")
-    assets.prepare_wilor()
+    prepare_wilor()
 
-    config = assets.LOCAL / "yolo"
+    config = LOCAL / "yolo"
     config.mkdir(mode=0o700, exist_ok=True)
     os.environ.update(
         PYGLET_HEADLESS="true",
@@ -68,22 +84,11 @@ def load_wilor() -> Callable[[list[np.ndarray]], list[list[Hand]]]:
     detector = YOLO(str(root / "pretrained_models" / "detector.pt")).to("cuda")
     focal_scale = cfg.EXTRA.FOCAL_LENGTH / cfg.MODEL.IMAGE_SIZE
 
-    def crops(images):
-        results = detector(images, conf=0.3, verbose=False)
-        boxes = [result.boxes.data for result in results]
-        per_frame = torch.cat(boxes).cpu().split([len(box) for box in boxes])
-        for frame, (image, rows) in enumerate(zip(images, per_frame, strict=True)):
-            data = rows.numpy()
-            dataset = ViTDetDataset(cfg, image, data[:, :4], data[:, 5], rescale_factor=2.0)
-            for index, confidence in enumerate(data[:, 4]):
-                yield frame, float(confidence), dataset[index]
-
     @torch.inference_mode()
     def infer(images: list[np.ndarray]) -> list[list[Hand]]:
-        if not images:
-            return []
         hands = [[] for _ in images]
-        for items in batched(crops(images), 16):
+        crops = _detect_crops(images, detector, cfg, ViTDetDataset)
+        for items in batched(crops, 16):
             batch = default_collate([crop for _, _, crop in items])
             output = model({"img": batch["img"].to("cuda")})
             camera = output["pred_cam"].cpu()

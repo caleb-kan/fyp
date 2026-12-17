@@ -33,9 +33,14 @@ sample](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/py
 and checks that it finds 21 landmarks on one hand. The tests generate their
 own clips. They run without a camera, a GPU or personal recordings.
 
+Put your recordings in `local/inputs/`. Both `frames` and `video` need a new
+directory directly under `local/runs/`, such as `local/runs/take01`. Start the
+name with an ASCII letter or digit. The rest can also include periods,
+hyphens and underscores. Both commands reject symbolic links in the output path.
+
 ## Export frames for manual labeling
 
-Put a short video in `local/inputs/`. Skip this step if you only need WiLoR.
+Skip this step if you only need WiLoR.
 
 ```sh
 uv run --locked python -m fyp frames local/inputs/take01.mov local/runs/take01-frames
@@ -70,8 +75,8 @@ Inspect the overlay to see whether the mesh lines up with the fingers.
 
 ## Process a video
 
-On a GPU node, run this from the repository root. Use a new output directory
-for each run.
+On a GPU node, run this from the repository root. Choose a new name under
+`local/runs/` for each run.
 
 ```sh
 gpu/.venv/bin/python -m fyp video local/inputs/take01.mov local/runs/take01

@@ -1,4 +1,5 @@
 import csv
+import re
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -8,11 +9,27 @@ import av
 import cv2
 import numpy as np
 
+from fyp import LOCAL
+
+
+def _run_directory(output: Path) -> Path:
+    runs = LOCAL / "runs"
+    match = re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", output.name)
+    if output.absolute().parent != runs or not match:
+        raise ValueError(
+            "Use local/runs/<name>. Start with an ASCII letter or digit, "
+            "then use letters, digits, periods, hyphens or underscores."
+        )
+    if LOCAL.is_symlink() or runs.is_symlink():
+        raise ValueError("Expected local/ and local/runs/ to be real directories")
+    return runs / match.group()
+
 
 @contextmanager
 def video_output(video: Path, output: Path) -> Iterator[Path]:
     if not video.is_file():
         raise ValueError(f"Expected a local video file, got {video}")
+    output = _run_directory(output)
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"Output already exists at {output}")
 
@@ -20,7 +37,11 @@ def video_output(video: Path, output: Path) -> Iterator[Path]:
         yield Path(tmp)
         # Reserve the name exclusively before publishing the completed directory.
         output.mkdir(mode=0o700)
-        Path(tmp).replace(output)
+        try:
+            Path(tmp).replace(output)
+        except OSError:
+            output.rmdir()
+            raise
 
 
 @contextmanager
@@ -67,6 +88,19 @@ def checked_packets(
         yield packet
 
 
+def _check_timing(frame: av.VideoFrame, previous: int | None, end: int) -> None:
+    if frame.pts is None or not frame.time_base or frame.time_base <= 0:
+        raise ValueError("Missing or invalid frame timing")
+    if previous is not None:
+        if frame.pts <= previous:
+            raise ValueError("Presentation timestamps must increase strictly")
+        if not frame.duration:
+            frame.duration = frame.pts - previous
+    # A MOV edit can shorten the final visible sample.
+    if frame.pts < end < frame.pts + frame.duration:
+        frame.duration = end - frame.pts
+
+
 def decode(video: Path) -> Iterator[tuple[av.VideoFrame, np.ndarray]]:
     options = {"protocol_whitelist": "file", "err_detect": "explode"}
     with check_media_errors(), av.open(str(video.absolute()), options=options) as source:
@@ -85,16 +119,7 @@ def decode(video: Path) -> Iterator[tuple[av.VideoFrame, np.ndarray]]:
         for frame in frames:
             if frame.is_corrupt:
                 raise ValueError(f"Corrupt frame {count + 1}")
-            if frame.pts is None or not frame.time_base or frame.time_base <= 0:
-                raise ValueError("Missing or invalid frame timing")
-            if previous is not None and frame.pts <= previous:
-                raise ValueError("Presentation timestamps must increase strictly")
-            # Estimate a missing duration from the previous frame interval.
-            if not frame.duration and previous is not None:
-                frame.duration = frame.pts - previous
-            # A MOV edit can shorten the final visible sample.
-            if frame.pts < end < frame.pts + frame.duration:
-                frame.duration = end - frame.pts
+            _check_timing(frame, previous, end)
             previous = frame.pts
             count += 1
             yield frame, display_image(frame)

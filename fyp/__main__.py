@@ -24,7 +24,7 @@ def main() -> None:
     video = commands.add_parser("video", help="Run WiLoR and save the overlay and hand poses")
     for command in (frames, video):
         command.add_argument("video", type=Path, help="Local video file")
-        command.add_argument("output", type=Path, help="New output directory")
+        command.add_argument("output", type=Path, help="New run directory in local/runs/")
     video.add_argument(
         "--batch-size",
         type=int,
