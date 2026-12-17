@@ -23,6 +23,7 @@ slurm-*.out
 *.h5
 *.hdf5
 frames.csv
+landmarks.csv
 *.npy
 *.npz
 *.[mM][iI][dD]

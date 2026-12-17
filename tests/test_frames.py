@@ -14,12 +14,17 @@ class FrameExportTest(unittest.TestCase):
         timing = ["-frames:v", "3", "-vf", "setpts=N*N+5", "-fps_mode", "passthrough"]
         command = ["ffmpeg", "-v", "error", *source, *timing, "-c:v", codec, *options]
         subprocess.run([*command, self.video], check=True)
-        script = Path(__file__).resolve().parents[1] / "scripts" / "frames.py"
-        self.command = [sys.executable, script, self.video, self.output]
+
+    def run_export(self, expected_code=0):
+        root = Path(__file__).resolve().parents[1]
+        command = [sys.executable, "-m", "fyp", "frames", self.video, self.output]
+        result = subprocess.run(command, cwd=root, check=False, capture_output=True)
+        self.assertEqual(result.returncode, expected_code, result.stderr)
+        return result
 
     def test_irregular_timestamps(self):
         self.make_clip()
-        subprocess.run(self.command, check=True)
+        self.run_export()
         manifest = self.output / "frames.csv"
         self.assertEqual(
             manifest.read_text().splitlines(),
@@ -40,16 +45,14 @@ class FrameExportTest(unittest.TestCase):
         self.output.mkdir()
         manifest = self.output / "frames.csv"
         manifest.write_text("keep")
-        retry = subprocess.run(self.command, check=False, capture_output=True)
-        self.assertNotEqual(retry.returncode, 0)
+        retry = self.run_export(expected_code=2)
         self.assertIn(b"already exists", retry.stderr)
         self.assertEqual(manifest.read_text(), "keep")
 
     def test_truncated_clip_leaves_no_output(self):
         self.make_clip()
         self.video.write_bytes(self.video.read_bytes()[:-50])
-        export = subprocess.run(self.command, check=False, capture_output=True)
-        self.assertNotEqual(export.returncode, 0)
+        self.run_export(expected_code=2)
         self.assertFalse(self.output.exists())
 
     def test_mov_missing_last_packet_leaves_no_output(self):
@@ -58,8 +61,7 @@ class FrameExportTest(unittest.TestCase):
         positions = subprocess.check_output(["ffprobe", "-v", "error", *fields, self.video])
         with self.video.open("r+b") as clip:
             clip.truncate(int(positions.splitlines()[-1]))
-        export = subprocess.run(self.command, check=False, capture_output=True)
-        self.assertEqual(export.returncode, 2, export.stderr)
+        self.run_export(expected_code=2)
         self.assertFalse(self.output.exists())
 
     def test_mov_edit_list_keeps_only_visible_frames(self):
@@ -73,7 +75,7 @@ class FrameExportTest(unittest.TestCase):
             "1",
         ]
         self.make_clip("edited.mov", "png", *trim, "-video_track_timescale", "1000")
-        subprocess.run(self.command, check=True)
+        self.run_export()
         self.assertEqual(
             (self.output / "frames.csv").read_text().splitlines(),
             ["filename,pts,time_base", "00000001.png,0,1/1000", "00000002.png,300,1/1000"],

@@ -21,7 +21,7 @@ torch.ones(1, device="cuda").item()
 print(torch.cuda.get_device_name())
 PY
 
-"$python" scripts/setup.py --wilor
+"$python" -m fyp setup --wilor
 out=$(mktemp -d "$PWD/local/runs/wilor.XXXXXX")
 cd local/WiLoR
 export PYGLET_HEADLESS=true PYOPENGL_PLATFORM=egl

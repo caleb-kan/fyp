@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from scripts.setup import WILOR_REV, fetch, unpack_wilor
+from fyp.models.assets import WILOR_REV, fetch, unpack_wilor
 
 
 class AssetTest(unittest.TestCase):

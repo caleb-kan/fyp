@@ -1,11 +1,10 @@
-import argparse
 import hashlib
 import subprocess
 import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-LOCAL = Path(__file__).resolve().parents[1] / "local"
+LOCAL = Path(__file__).resolve().parents[2] / "local"
 WILOR_REV = "fcb911312a38fa8badd30d9656a167485d61b8f9"
 WILOR_WEIGHTS_URL = (
     "https://huggingface.co/spaces/rolpotamias/WiLoR/resolve/"
@@ -98,17 +97,11 @@ def prepare_wilor() -> None:
         print(f"Before inference, place your licensed MANO file at {mano}")
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Prepare local files and check MediaPipe.")
-    parser.add_argument("--wilor", action="store_true", help="Prepare WiLoR instead (2.6 GB).")
-    args = parser.parse_args()
-    try:
-        LOCAL.mkdir(mode=0o700, exist_ok=True)
-        for folder in ("inputs", "runs"):
-            (LOCAL / folder).mkdir(mode=0o700, exist_ok=True)
-        if args.wilor:
-            prepare_wilor()
-        else:
-            check_mediapipe()
-    except (OSError, ValueError, subprocess.CalledProcessError, tarfile.TarError) as error:
-        parser.exit(1, f"{error}\n")
+def prepare_assets(*, wilor: bool) -> None:
+    LOCAL.mkdir(mode=0o700, exist_ok=True)
+    for folder in ("inputs", "runs"):
+        (LOCAL / folder).mkdir(mode=0o700, exist_ok=True)
+    if wilor:
+        prepare_wilor()
+    else:
+        check_mediapipe()

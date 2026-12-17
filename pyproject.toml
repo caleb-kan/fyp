@@ -3,7 +3,13 @@ name = "fyp"
 version = "0.1.0"
 description = "Music as a Testbed for Visual Perception of Fast Human Motion"
 requires-python = ">=3.12,<3.13"
-dependencies = ["mediapipe==1.4.0"]
+dependencies = [
+    "av==16.1.0",
+    "mediapipe==1.4.0",
+    "numpy",
+    # Match GPU OpenCV and avoid loading two FFmpeg device libraries on macOS.
+    "opencv-contrib-python==4.11.0.86",
+]
 
 [dependency-groups]
 dev = ["ruff"]
