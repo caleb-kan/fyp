@@ -1,14 +1,8 @@
-# Local inputs, model assets, upstream code and runs
+# Local inputs, model files, upstream code and runs
 /local/
-/data/
-/outputs/
-/models/
-/WiLoR/
 mano_data/
 pretrained_models/
-wandb/
 runs/
-slurm-*.out
 *.log
 
 # Private recordings and derived frames, even outside local/
@@ -24,6 +18,9 @@ slurm-*.out
 *.hdf5
 frames.csv
 landmarks.csv
+labels.csv
+errors.csv
+summary.csv
 *.npy
 *.npz
 *.[mM][iI][dD]
@@ -38,7 +35,6 @@ landmarks.csv
 *.pt
 *.pth
 *.ckpt
-*.task
 *.safetensors
 *.onnx
 *.zip

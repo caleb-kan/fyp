@@ -1,7 +1,7 @@
 [project]
-name = "fyp-wilor"
+name = "hand-tracking-gpu"
 version = "0.1.0"
-description = "WiLoR image and video inference on an NVIDIA GPU"
+description = "Environment for tracking hands with WiLoR on an NVIDIA GPU"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "av==16.1.0",

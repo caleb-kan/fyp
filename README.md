@@ -1,108 +1,178 @@
 # Music as a Testbed for Visual Perception of Fast Human Motion
 
 Can a camera tell which notes a musician plays and when? The first experiment
-uses short RGB videos to see how accurately one camera can track a fingertip
-as the player speeds up. Measuring note timing will require synchronized MIDI
-from the instrument.
+measures how accurately [WiLoR](https://rolpotamias.github.io/WiLoR/) tracks
+a fingertip in ordinary video, and whether it gets worse as the finger taps
+faster. Measuring note timing comes later, with synchronized MIDI.
 
-## Project structure
+The pilot has four steps:
 
-- `fyp/models/` prepares the model files and runs WiLoR on batches of images.
-- `fyp/video/` decodes video, exports frames for labeling, and draws the overlay.
-- `fyp/pipeline.py` runs the model on a video and saves the predictions.
-- `gpu/` defines the Linux GPU environment and checks the WiLoR image demo.
-- `tests/` checks setup, frame export, and video processing without a GPU.
+1. **Record** short clips of one finger tapping between two marks.
+2. **Label** the fingertip by hand in 10 frames of each clip.
+3. **Track** the hand in every frame with WiLoR on the DoC GPU cluster.
+4. **Evaluate** WiLoR by comparing its fingertip with the labels at each speed.
 
-Run `python -m fyp --help` from the repository root in either environment.
+## Set up
 
-## Run locally
-
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/), curl and
-[FFmpeg](https://ffmpeg.org/download.html) 6 or newer with ffprobe. On macOS,
-the pinned MediaPipe version requires Apple silicon. Install any missing tools
-with `brew install uv ffmpeg`. From the repository root, run
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run
+this from the repository root.
 
 ```sh
 uv sync --locked
-uv run --locked python -m fyp setup
-uv run --locked python -m unittest
 ```
 
-uv manages Python 3.12. The setup script downloads a [MediaPipe hand model and
-sample](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/python)
-and checks that it finds 21 landmarks on one hand. The tests generate their
-own clips. They run without a camera, a GPU or personal recordings.
-
-Put your recordings in `local/inputs/`. Both `frames` and `video` need a new
-directory directly under `local/runs/`, such as `local/runs/take01`. Start the
-name with an ASCII letter or digit. The rest can also include periods,
-hyphens and underscores. Both commands reject symbolic links in the output path.
-
-## Export frames for manual labeling
-
-Skip this step if you only need WiLoR.
+The tests also need FFmpeg (`brew install ffmpeg`). They make their own clips.
 
 ```sh
-uv run --locked python -m fyp frames local/inputs/take01.mov local/runs/take01-frames
+uv run python -m unittest
 ```
 
-The exporter and WiLoR use the same decoder, so the PNGs match the images
-seen by the model. For each row in `frames.csv`, multiply `pts` by `time_base`
-to get the original presentation time in seconds. Both commands reject missing
-or non-increasing timestamps and check for missing MOV or MP4 packets when
-the file provides a count.
+## 1. Record
 
-## Run WiLoR on Linux
+Put two small marks on a table, about as far apart as two drum pads. Fix the
+phone in landscape at an angle that shows both marks and the whole hand. Don't
+move it or change the lighting between clips.
 
-Use x86-64 Linux with glibc 2.28 or newer, an NVIDIA driver that supports
-CUDA 12.8, and OpenGL 4.1 with EGL. Install Git, curl and uv. Prepare the separate
-environment on a lab workstation with space for PyTorch, CUDA and 2.6 GB of
-model files.
+On an iPhone, choose HD at 60 fps. In Settings > Camera > Record Video, turn
+off HDR Video, Auto FPS and Enhanced Stabilization, which change the colors,
+frame rate or framing. Bright light shortens the exposure and reduces blur.
+
+Tap the marks in turn with one index finger. Keep the other hand out of view.
+Record nine clips, each with about 6 seconds of tapping. Make three at each
+speed:
+
+- `slow` is 1 tap per second, with a metronome at 60 bpm.
+- `fast` is 3 taps per second, with a metronome at 180 bpm.
+- `fastest` is as fast as you can still hit the marks, without a metronome.
+
+Go through the three speeds in turn, three times, so that tiredness and lighting
+affect them equally. Rest between clips.
+
+Trim each clip so that it starts and ends midway between two taps. That way the
+tap rate is right, the finger covers neither mark in the first frame and every
+frame shows tapping. Save it in `local/inputs/` and name it by speed and number,
+from `slow-1.mov` to `fastest-3.mov`.
+
+## 2. Label
+
+Watch the clip and count the taps, in slow motion if they're hard to follow.
+Label it before looking at any predictions.
 
 ```sh
-uv sync --project gpu --locked
-uv run --project gpu --locked python -m fyp setup --wilor
+uv run python -m hand_tracking label local/inputs/slow-1.mov local/runs/slow-1-labels --taps 6
 ```
 
-The script downloads [WiLoR](https://github.com/rolpotamias/WiLoR/tree/fcb911312a38fa8badd30d9656a167485d61b8f9)
-and the authors' [checkpoints](https://huggingface.co/spaces/rolpotamias/WiLoR/tree/99fe3d7acff8104ecca1055df7467709506c2fa6/pretrained_models).
-It checks their SHA-256 hashes. Obtain [MANO](https://mano.is.tue.mpg.de/)
-under your own license and put `MANO_RIGHT.pkl` in `local/WiLoR/mano_data/`.
+A window asks for the two marks, then the fingertip in 10 frames. Click the
+very end of the finger, adjust it in the magnified view and press space. If the
+fingertip is blurred, click the middle of the blur, which is where it was
+halfway through the exposure. Clicking one end would make fast tapping look less
+accurate than it is.
 
-On the GPU machine, run `./gpu/check.sh`. It checks CUDA, runs the upstream
-demo on `test1.jpg` and checks for a new overlay and mesh in `local/runs/`.
-Inspect the overlay to see whether the mesh lines up with the fingers.
+Press U only if you can't find the fingertip, B to go back or Q to stop without
+saving.
 
-## Process a video
+The frames are picked at random, one from each tenth of the clip, so nobody
+chooses easy ones. Three come up twice to show how consistent the clicks are.
 
-On a GPU node, run this from the repository root. Choose a new name under
-`local/runs/` for each run.
+## 3. Track
 
 ```sh
-gpu/.venv/bin/python -m fyp video local/inputs/take01.mov local/runs/take01
+gpu/track_on_cluster.sh local/inputs/*
 ```
 
-The detector and WiLoR load once. The script reads eight frames at a time
-and reconstructs up to 16 hands per model call. Use `--batch-size 4` for
-a smaller frame batch. No intermediate images are written.
+This uploads the clips, waits for a GPU and saves the results in `local/runs/`.
+It then deletes all clips and results from the cluster. If it stops early, they
+stay there until the next successful run, so run it again. Clips that already
+have results are skipped. Allow up to an hour for all nine clips, plus any time
+spent waiting for a GPU, and keep the Mac awake.
 
-- `overlay.mp4` shows the predicted hands with yellow dots on the index
-  fingertips. Playback starts at zero and keeps the original frame intervals.
-  The video has no audio.
-- `frames.csv` lists every frame starting at 1, its original `pts` and
-  `time_base`, and the number of detected hands. A zero means no detection.
-- `landmarks.csv` contains 21 rows per detected hand. Join on `frame` for
-  timing. The `hand` number only identifies a detection within that frame.
-  `side` is the predicted left or right hand. `confidence` is the detector score.
+Watch `overlay.mp4` in each run to check the predicted hand. The index
+fingertip is yellow.
 
-For the index fingertip, select `joint = 8` and use `x_px` and `y_px` in
-the displayed image. The origin is the top left. The other fingertips are
-4 (thumb), 12 (middle), 16 (ring), and 20 (little finger). The 3D coordinates
-`x`, `y`, and `z` are estimates in WiLoR's camera frame. Check the overlay
-for errors, especially when fingers overlap or move quickly.
+## 4. Evaluate
 
-## Keep data private
+```sh
+uv run python -m hand_tracking evaluate local/runs/pilot {slow,fast,fastest}-{1,2,3}
+```
 
-Keep recordings, labels, model files and results under `local/`. Git ignores
-that directory. Check `git status` before committing. Only load checkpoints
-from trusted sources. The original licenses apply to each download.
+This prints one row per clip and one per speed, and saves these files in
+`local/runs/pilot/`:
+
+- `summary.csv` holds the printed table.
+- `errors.csv` lists the labeled and predicted fingertip in every measured frame.
+- `best.png` and `worst.png` show the smallest and largest errors. The label is
+  a magenta cross.
+
+| Column | Meaning |
+|---|---|
+| `taps_per_s` | The taps you counted divided by the clip length |
+| `frames` | All frames in the clip |
+| `detected_pct` | Percentage of all frames with a predicted hand |
+| `extra_hand_frames` | Frames with more than one hand, where the most confident is used |
+| `unclear` | Labeled frames where you couldn't see the fingertip |
+| `missed` | Labeled frames with a clear fingertip but no prediction |
+| `measured` | Labeled frames with both |
+| `median_px`, `max_px` | Distance between the label and the prediction |
+| `median_gap` | The median distance as a fraction of the gap between the marks, or blank if a mark was unclear |
+| `repeat_px` | Median distance between two clicks on the same frame |
+
+The medians leave out unclear and missed frames, so compare those counts between
+speeds too. An error close to `repeat_px` is too small to tell apart from
+labeling noise.
+Comparing predicted 2D joints with hand-made labels follows the HInt benchmark
+in [HaMeR](https://arxiv.org/abs/2312.05251).
+
+## Predictions
+
+Each tracked clip has a folder in `local/runs/` with three data files.
+
+- `frames.csv` lists every frame from 1, with its timestamp and number of hands.
+  Multiply `pts` by `time_base` to get seconds.
+- `landmarks.csv` has 21 joints per hand, using the 2D positions that WiLoR
+  itself is trained and tested on. `x_px` and `y_px` count from the center of the
+  top left pixel, as in the labels. Joints 4, 8, 12, 16 and 20 are the
+  fingertips from thumb to little finger. `hand` only identifies a detection
+  within its frame.
+- `source.sha256` identifies the video, so labels can't be compared with
+  predictions from a different one.
+
+## Cluster
+
+`gpu/track_on_cluster.sh` connects to the `gpucluster2` host in your SSH config.
+It keeps the code, model files and Python environment in a
+[workspace](https://systems.pages.doc.ic.ac.uk/gpucluster/step2.html) named
+`fyp`, on the storage the department recommends for GPU jobs. It uses a T4 by
+default. Set `CLUSTER_PARTITION=a30` to use another GPU type, or `CLUSTER_HOST`
+to use another login server. Predictions differ slightly between GPU types, so
+use one type for every clip in an experiment.
+
+To set up a new account, run this once on `gpucluster2`. It creates the
+workspace for a year and installs uv in it.
+
+```sh
+ws_allocate fyp 365
+curl -LsSf https://astral.sh/uv/install.sh |
+    env UV_UNMANAGED_INSTALL="$(ws_find fyp)/local/bin" sh
+```
+
+The first run downloads WiLoR and its weights, checks their hashes, then asks
+for `MANO_RIGHT.pkl`. Get it from [MANO](https://mano.is.tue.mpg.de/) under your
+own license, copy it to the path in the message and run the command again.
+
+## Code
+
+The Python code is in `hand_tracking/`, with one file for each command.
+
+- `label.py` shows the frames and records the clicks.
+- `track.py` runs WiLoR on a clip and saves the predictions.
+- `evaluate.py` compares the labels with the predictions.
+- `runs.py` creates run folders and saves each one only once it's complete.
+- `models/` downloads WiLoR and runs it on images.
+- `video/` decodes video and draws the overlay.
+
+`gpu/` holds the cluster scripts and the GPU environment.
+
+## Privacy
+
+Recordings, labels, model files and results belong in `local/`, which Git
+ignores. WiLoR and MANO have their own licenses.

@@ -1,47 +1,9 @@
-import csv
-import re
 from collections.abc import Iterator
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import av
-import cv2
 import numpy as np
-
-from fyp import LOCAL
-
-
-def _run_directory(output: Path) -> Path:
-    runs = LOCAL / "runs"
-    match = re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", output.name)
-    if output.absolute().parent != runs or not match:
-        raise ValueError(
-            "Use local/runs/<name>. Start with an ASCII letter or digit, "
-            "then use letters, digits, periods, hyphens or underscores."
-        )
-    if LOCAL.is_symlink() or runs.is_symlink():
-        raise ValueError("Expected local/ and local/runs/ to be real directories")
-    return runs / match.group()
-
-
-@contextmanager
-def video_output(video: Path, output: Path) -> Iterator[Path]:
-    if not video.is_file():
-        raise ValueError(f"Expected a local video file, got {video}")
-    output = _run_directory(output)
-    if output.exists() or output.is_symlink():
-        raise FileExistsError(f"Output already exists at {output}")
-
-    with TemporaryDirectory(dir=output.parent) as tmp:
-        yield Path(tmp)
-        # Reserve the name exclusively before publishing the completed directory.
-        output.mkdir(mode=0o700)
-        try:
-            Path(tmp).replace(output)
-        except OSError:
-            output.rmdir()
-            raise
 
 
 @contextmanager
@@ -137,18 +99,3 @@ def decode(video: Path) -> Iterator[tuple[av.VideoFrame, np.ndarray]]:
                 raise ValueError(
                     f"Incomplete MOV/MP4 video ({packets} of {stream.frames} packets)"
                 )
-
-
-def export_frames(video: Path, output: Path) -> None:
-    with (
-        video_output(video, output) as tmp,
-        closing(decode(video)) as source,
-        (tmp / "frames.csv").open("x", newline="") as manifest,
-    ):
-        writer = csv.writer(manifest)
-        writer.writerow(["filename", "pts", "time_base"])
-        for number, (frame, image) in enumerate(source, 1):
-            filename = f"{number:08d}.png"
-            if not cv2.imwrite(str(tmp / filename), image):
-                raise OSError(f"Failed to write {filename}")
-            writer.writerow([filename, frame.pts, frame.time_base])

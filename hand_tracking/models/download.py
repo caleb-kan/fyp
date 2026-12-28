@@ -4,7 +4,7 @@ import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from fyp import LOCAL
+from hand_tracking import LOCAL
 
 WILOR_REV = "fcb911312a38fa8badd30d9656a167485d61b8f9"
 WILOR_WEIGHTS_URL = (
@@ -38,29 +38,6 @@ def fetch(path: Path, url: str, sha256: str) -> None:
         path.hardlink_to(download)
 
 
-def check_mediapipe() -> None:
-    import mediapipe as mp
-
-    model = LOCAL / "hand_landmarker.task"
-    sample = LOCAL / "right_hands.jpg"
-    fetch(
-        model,
-        "https://storage.googleapis.com/mediapipe-models/hand_landmarker/"
-        "hand_landmarker/float16/1/hand_landmarker.task",
-        "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1",
-    )
-    fetch(
-        sample,
-        "https://storage.googleapis.com/mediapipe-assets/right_hands.jpg",
-        "4b5134daa4cb60465535239535f9f74c2842aba3aa5fd30bf04ef5678f93d87f",
-    )
-    with mp.tasks.vision.HandLandmarker.create_from_model_path(str(model)) as detector:
-        result = detector.detect(mp.Image.create_from_file(str(sample)))
-    if not result.hand_landmarks or len(result.hand_landmarks[0]) != 21:
-        raise ValueError("Expected 21 landmarks on the sample hand")
-    print("MediaPipe detected 21 landmarks on the sample hand.")
-
-
 def unpack_wilor(archive: Path, source: Path) -> None:
     root = f"WiLoR-{WILOR_REV}"
     with tarfile.open(archive) as tar:
@@ -80,7 +57,9 @@ def unpack_wilor(archive: Path, source: Path) -> None:
                     raise ValueError(f"{path} differs from the pinned WiLoR revision.")
 
 
-def prepare_wilor() -> None:
+def prepare_wilor() -> Path:
+    """Download the pinned WiLoR code and weights once, and check them every time."""
+    LOCAL.mkdir(mode=0o700, exist_ok=True)
     archive = LOCAL / "wilor.tar.gz"
     source = LOCAL / "WiLoR"
     fetch(
@@ -93,16 +72,4 @@ def prepare_wilor() -> None:
     for name, digest in WILOR_CHECKSUMS.items():
         fetch(weights / name, f"{WILOR_WEIGHTS_URL}/{name}", digest)
     print("Verified the WiLoR archive and both model files.")
-    mano = source / "mano_data" / "MANO_RIGHT.pkl"
-    if not mano.is_file():
-        print(f"Before inference, place your licensed MANO file at {mano}")
-
-
-def prepare_assets(*, wilor: bool) -> None:
-    LOCAL.mkdir(mode=0o700, exist_ok=True)
-    for folder in ("inputs", "runs"):
-        (LOCAL / folder).mkdir(mode=0o700, exist_ok=True)
-    if wilor:
-        prepare_wilor()
-    else:
-        check_mediapipe()
+    return source

@@ -5,21 +5,16 @@ from pathlib import Path
 
 import av
 
-from fyp.models.wilor import load_wilor
-from fyp.video.frames import decode, video_output
-from fyp.video.overlay import overlay_stream, render_frame
+from hand_tracking.models.wilor import load_wilor
+from hand_tracking.runs import video_run
+from hand_tracking.video.frames import decode
+from hand_tracking.video.overlay import overlay_stream, render_frame
 
-DEFAULT_BATCH_SIZE = 8
 
-
-def process_video(
-    video: Path, output: Path, batch_size: int = DEFAULT_BATCH_SIZE
-) -> tuple[int, int]:
+def track_video(video: Path, output: Path, batch_size: int = 8) -> tuple[int, int]:
     """Return the number of frames with detections and the total frame count."""
-    if batch_size < 1:
-        raise ValueError("Batch size must be positive")
     with (
-        video_output(video, output) as tmp,
+        video_run(video, output) as tmp,
         closing(decode(video)) as source,
         (tmp / "frames.csv").open("x", newline="") as manifest,
         (tmp / "landmarks.csv").open("x", newline="") as landmarks,
@@ -28,9 +23,7 @@ def process_video(
         frames = csv.writer(manifest)
         frames.writerow(["frame", "pts", "time_base", "hands"])
         joints = csv.writer(landmarks)
-        joints.writerow(
-            ["frame", "hand", "side", "confidence", "joint", "x_px", "y_px", "x", "y", "z"]
-        )
+        joints.writerow(["frame", "hand", "side", "confidence", "joint", "x_px", "y_px"])
         first, image = next(source)
         height, width = image.shape[:2]
         stream = overlay_stream(overlay, width, height, first.time_base)
@@ -46,8 +39,8 @@ def process_video(
                 frames.writerow([count, frame.pts, frame.time_base, len(hands)])
                 for number, hand in enumerate(hands, 1):
                     prefix = [count, number, hand.side, hand.confidence]
-                    for joint, (xy, xyz) in enumerate(zip(hand.xy, hand.xyz, strict=True)):
-                        joints.writerow([*prefix, joint, *xy, *xyz])
+                    for joint, xy in enumerate(hand.xy):
+                        joints.writerow([*prefix, joint, *xy])
                 rendered = render_frame(frame, image, hands, first.pts)
                 overlay.mux(stream.encode(rendered))
         overlay.mux(stream.encode())

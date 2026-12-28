@@ -5,10 +5,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from fyp.models.assets import WILOR_REV, fetch, unpack_wilor
+from hand_tracking.models.download import WILOR_REV, fetch, unpack_wilor
 
 
-class AssetTest(unittest.TestCase):
+class DownloadTest(unittest.TestCase):
     def test_cached_file_is_verified_and_never_replaced(self):
         with TemporaryDirectory() as tmp, patch("subprocess.run") as download:
             model = Path(tmp) / "model"

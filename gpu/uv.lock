@@ -210,7 +210,7 @@ http = [
 ]
 
 [[package]]
-name = "fyp-wilor"
+name = "hand-tracking-gpu"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

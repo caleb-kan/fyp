@@ -4,7 +4,7 @@ import av
 import cv2
 import numpy as np
 
-from fyp.models.wilor import Hand
+from hand_tracking.models.wilor import Hand
 
 FINGERTIPS = (4, 8, 12, 16, 20)
 INDEX_TIP = 8
