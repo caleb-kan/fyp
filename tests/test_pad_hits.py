@@ -350,8 +350,9 @@ class ScoreTest(RunsTest):
         with self.assertRaisesRegex(ValueError, "take and other come from different videos"):
             score_take(take, other)
         # The folder from record also has hits.csv, but its times aren't video times.
+        recording = self.save_hits("take-midi", [Hit(10, 36)])
         with self.assertRaisesRegex(FileNotFoundError, "take-midi/source.sha256"):
-            score_take(self.save_hits("take-midi", [Hit(10, 36)]), predicted)
+            score_take(recording, predicted)
 
     def test_does_not_miss_a_hit_to_get_a_closer_pair(self):
         result = self.score([Hit(10, 36), Hit(10.04, 36)], [Hit(10.03, 36), Hit(10.08, 36)])
