@@ -20,6 +20,8 @@ frames.csv
 landmarks.csv
 labels.csv
 errors.csv
+hits.csv
+sync.csv
 summary.csv
 *.npy
 *.npz

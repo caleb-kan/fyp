@@ -166,11 +166,11 @@ class LabelAndEvaluateTest(unittest.TestCase):
 
     def test_stopping_early_saves_nothing(self):
         video = self.clip()
-        with self.assertRaisesRegex(RuntimeError, "No labels were saved"):
+        with self.assertRaisesRegex(RuntimeError, "Nothing was saved"):
             self.label(video, keys=[None, None, None, "q"])
         window = Window(self)
         window.open = False
-        with self.assertRaisesRegex(RuntimeError, "No labels were saved"):
+        with self.assertRaisesRegex(RuntimeError, "Nothing was saved"):
             label_video(video, self.runs / "closed", 8)
         self.assertEqual(list(self.runs.iterdir()), [])
 

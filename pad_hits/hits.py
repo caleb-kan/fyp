@@ -1,0 +1,62 @@
+import csv
+from itertools import pairwise
+from pathlib import Path
+from typing import NamedTuple
+
+SYNC_HITS = 5  # Slow hits at the start and again at the end of every take.
+CHECK_HITS = 5  # Hits from the playing, which test the sync without setting it.
+MIN_GAP_S = 0.3
+MIN_UNEVENNESS_S = 0.1
+
+
+class Hit(NamedTuple):
+    time_s: float
+    pad: int
+    velocity: int | None = None
+
+
+def read_hits(path: Path) -> list[Hit]:
+    with path.open(newline="") as file:
+        return [
+            Hit(
+                float(row["time_s"]),
+                int(row["pad"]),
+                int(row["velocity"]) if row.get("velocity") else None,
+            )
+            for row in csv.DictReader(file)
+        ]
+
+
+def write_hits(path: Path, hits: list[Hit]) -> None:
+    with path.open("x", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(Hit._fields)
+        writer.writerows((f"{hit.time_s:.6f}", hit.pad, hit.velocity) for hit in hits)
+
+
+def split_take(hits: list[Hit]) -> tuple[list[Hit], list[Hit]]:
+    """Return the slow hits at both ends and the played hits on the same pad."""
+    slow = hits[:SYNC_HITS] + hits[-SYNC_HITS:]
+    pads = {hit.pad for hit in slow}
+    played = [hit for hit in hits[SYNC_HITS:-SYNC_HITS] if hit.pad in pads]
+    gaps = [after.time_s - before.time_s for before, after in pairwise(hits)]
+    if not (
+        len(pads) == 1
+        and len(played) >= CHECK_HITS
+        # This includes the pause between the slow hits and the playing.
+        and min(gaps[:SYNC_HITS] + gaps[-SYNC_HITS:]) >= MIN_GAP_S
+        # In an even rhythm, a missed or extra hit could shift the whole take unnoticed.
+        and _is_uneven(gaps[: SYNC_HITS - 1])
+        and _is_uneven(gaps[1 - SYNC_HITS :])
+    ):
+        raise ValueError(
+            f"This take can't be synced. It needs {SYNC_HITS} slow hits in an uneven rhythm on "
+            "one pad at each end, a pause between them and the playing, and at least "
+            f"{CHECK_HITS} hits on that pad in the playing. If you touched a pad by accident "
+            "before, between or after the slow hits, delete its row from hits.csv"
+        )
+    return slow, played
+
+
+def _is_uneven(gaps: list[float]) -> bool:
+    return max(gaps) - min(gaps) >= MIN_UNEVENNESS_S

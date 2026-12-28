@@ -49,3 +49,10 @@ def video_run(video: Path, output: Path) -> Iterator[Path]:
             digest = hashlib.file_digest(file, "sha256").hexdigest()
         (tmp / "source.sha256").write_text(f"{digest}  {video.name}\n")
         yield tmp
+
+
+def check_same_video(*runs: Path) -> None:
+    digests = {(run / "source.sha256").read_text().split()[0] for run in runs}
+    if len(digests) > 1:
+        names = " and ".join(run.name for run in runs)
+        raise ValueError(f"{names} come from different videos")

@@ -9,11 +9,11 @@ import numpy as np
 
 from hand_tracking.runs import video_run
 from hand_tracking.video.frames import decode
+from hand_tracking.video.window import Point, ask, open_window
 
-WINDOW = "Fingertip labels"
 SAMPLES = 10
 REPEATS = 3
-SAVE, UNCLEAR, BACK, QUIT = " ubq"
+SAVE, UNCLEAR, BACK = " ub"
 VIEW = (1200, 800)
 ZOOM_VIEW = 800
 
@@ -26,8 +26,6 @@ PROMPTS = {
     "repeat": TIP,
 }
 
-Point = tuple[float, float]
-
 
 def sample_frames(count: int, rng: random.Random) -> list[int]:
     """Pick one random frame from each tenth of the clip, in random order."""
@@ -37,33 +35,6 @@ def sample_frames(count: int, rng: random.Random) -> list[int]:
     frames = [rng.randrange(start, stop) + 1 for start, stop in pairwise(edges)]
     rng.shuffle(frames)
     return frames
-
-
-def _window_is_open() -> bool:
-    try:
-        return cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) >= 1
-    except cv2.error:  # macOS raises once the user closes the window.
-        return False
-
-
-def _ask(view: np.ndarray, title: str, keys: str) -> Point | str:
-    """Show an image until the user clicks it or presses one of the keys."""
-    clicks = []
-
-    def on_mouse(event: int, x: int, y: int, *_: object) -> None:
-        if event == cv2.EVENT_LBUTTONDOWN:
-            clicks.append((x + 0.5, y + 0.5))
-
-    cv2.setMouseCallback(WINDOW, on_mouse)
-    cv2.setWindowTitle(WINDOW, title)
-    cv2.imshow(WINDOW, view)
-    while not clicks:
-        key = chr(cv2.waitKey(20) & 0xFF).lower()
-        if key == QUIT or not _window_is_open():
-            raise RuntimeError("Labeling stopped. No labels were saved.")
-        if key in keys:
-            return key
-    return clicks[0]
 
 
 def _refine(image: np.ndarray, point: np.ndarray) -> Point | str:
@@ -85,8 +56,8 @@ def _refine(image: np.ndarray, point: np.ndarray) -> Point | str:
         for start, stop in ((-40, -8), (8, 40)):
             cv2.line(view, (x + start, y), (x + stop, y), (255, 0, 255), 2)
             cv2.line(view, (x, y + start), (x, y + stop), (255, 0, 255), 2)
-        title = "Click to adjust. Space = save, U = unclear, B = back, Q = quit"
-        answer = _ask(view, title, SAVE + UNCLEAR + BACK)
+        title = "Click to adjust. Space = save, U = unclear, B = back"
+        answer = ask(view, title, SAVE + UNCLEAR + BACK)
         if answer == SAVE:
             return tuple(point.tolist())
         if isinstance(answer, str):
@@ -98,9 +69,9 @@ def _locate(image: np.ndarray, prompt: str) -> Point | str:
     height, width = image.shape[:2]
     scale = min(VIEW[0] / width, VIEW[1] / height)
     overview = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-    title = f"{prompt}. U = unclear, B = back, Q = quit"
+    title = f"{prompt}. U = unclear, B = back"
     while True:
-        answer = _ask(overview, title, UNCLEAR + BACK)
+        answer = ask(overview, title, UNCLEAR + BACK)
         if isinstance(answer, str):
             return answer
         answer = _refine(image, np.array(answer) / scale)
@@ -140,11 +111,8 @@ def label_video(video: Path, output: Path, taps: int) -> None:
             *(("tip", number) for number in tips),
             *(("repeat", number) for number in tips[:REPEATS]),
         ]
-        cv2.namedWindow(WINDOW, cv2.WINDOW_AUTOSIZE)
-        try:
+        with open_window():
             answers = _collect(targets, images)
-        finally:
-            cv2.destroyAllWindows()
 
         with (tmp / "labels.csv").open("x", newline="") as file:
             writer = csv.writer(file)

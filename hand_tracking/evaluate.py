@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 
 from hand_tracking.models.wilor import Hand
-from hand_tracking.runs import local_path, new_run
+from hand_tracking.runs import check_same_video, local_path, new_run
 from hand_tracking.video.overlay import INDEX_TIP, draw_hand
 
 LABEL_COLOR = (255, 0, 255)
@@ -74,9 +74,7 @@ def _read_clip(runs: Path, name: str) -> Clip:
         raise ValueError(f"Name each clip <speed>-<number>, such as slow-1. Got {name}")
     run = local_path(runs / name, "runs")
     labeled = local_path(runs / f"{name}-labels", "runs")
-    digests = {(path / "source.sha256").read_text().split()[0] for path in (run, labeled)}
-    if len(digests) > 1:
-        raise ValueError(f"The labels and predictions for {name} come from different videos")
+    check_same_video(run, labeled)
 
     labels = _read_csv(labeled / "labels.csv")
     tips = _clear_points(labels, "tip")

@@ -5,6 +5,8 @@ from pathlib import Path
 import av
 import numpy as np
 
+OPTIONS = {"protocol_whitelist": "file", "err_detect": "explode"}
+
 
 @contextmanager
 def check_media_errors() -> Iterator[None]:
@@ -64,8 +66,7 @@ def _check_timing(frame: av.VideoFrame, previous: int | None, end: int) -> None:
 
 
 def decode(video: Path) -> Iterator[tuple[av.VideoFrame, np.ndarray]]:
-    options = {"protocol_whitelist": "file", "err_detect": "explode"}
-    with check_media_errors(), av.open(str(video.absolute()), options=options) as source:
+    with check_media_errors(), av.open(str(video.absolute()), options=OPTIONS) as source:
         streams = [
             s
             for s in source.streams.video
@@ -91,7 +92,7 @@ def decode(video: Path) -> Iterator[tuple[av.VideoFrame, np.ndarray]]:
         if "mov" in source.format.name.split(",") and count < stream.frames:
             # A trim can hide samples. Check the physical count without applying edits.
             with av.open(
-                str(video.absolute()), options={**options, "ignore_editlist": "1"}
+                str(video.absolute()), options={**OPTIONS, "ignore_editlist": "1"}
             ) as raw:
                 samples = checked_packets(raw, raw.streams[stream.index])
                 packets = sum(bool(p.size) for p in samples)
@@ -99,3 +100,25 @@ def decode(video: Path) -> Iterator[tuple[av.VideoFrame, np.ndarray]]:
                 raise ValueError(
                     f"Incomplete MOV/MP4 video ({packets} of {stream.frames} packets)"
                 )
+
+
+def frames_between(
+    video: Path, start: float, stop: float
+) -> Iterator[tuple[float, np.ndarray]]:
+    """Yield the time in seconds and image of each frame in part of a video."""
+    with check_media_errors(), av.open(str(video.absolute()), options=OPTIONS) as source:
+        stream = source.streams.video[0]
+        source.seek(round(max(start, 0) / stream.time_base), stream=stream)
+        for frame in source.decode(stream):
+            if frame.time >= stop:
+                return
+            if frame.time >= start:
+                yield frame.time, display_image(frame)
+
+
+def frame_times(video: Path) -> list[float]:
+    """Read when each frame is shown, in seconds, without decoding the images."""
+    with check_media_errors(), av.open(str(video.absolute()), options=OPTIONS) as source:
+        stream = source.streams.video[0]
+        packets = [p for p in checked_packets(source, stream) if p.size and not p.is_discard]
+        return sorted(float(packet.pts * packet.time_base) for packet in packets)
