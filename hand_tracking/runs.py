@@ -8,22 +8,23 @@ from tempfile import TemporaryDirectory
 from hand_tracking import LOCAL
 
 
-def run_directory(path: Path) -> Path:
-    runs = LOCAL / "runs"
+def local_path(path: Path, folder: str) -> Path:
+    """Accept only a simple name directly inside local/<folder>/."""
+    parent = LOCAL / folder
     match = re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", path.name)
-    if path.absolute().parent != runs or not match:
+    if path.absolute().parent != parent or not match:
         raise ValueError(
-            "Use local/runs/<name>. Start with an ASCII letter or digit, "
+            f"Use local/{folder}/<name>. Start with an ASCII letter or digit, "
             "then use letters, digits, periods, hyphens or underscores."
         )
-    if LOCAL.is_symlink() or runs.is_symlink():
-        raise ValueError("Expected local/ and local/runs/ to be real directories")
-    return runs / match.group()
+    if LOCAL.is_symlink() or parent.is_symlink():
+        raise ValueError(f"Expected local/ and local/{folder}/ to be real directories")
+    return parent / match.group()
 
 
 @contextmanager
 def new_run(output: Path) -> Iterator[Path]:
-    output = run_directory(output)
+    output = local_path(output, "runs")
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"Output already exists at {output}")
 
@@ -42,8 +43,7 @@ def new_run(output: Path) -> Iterator[Path]:
 @contextmanager
 def video_run(video: Path, output: Path) -> Iterator[Path]:
     """Create a run that records which video it came from."""
-    if not video.is_file():
-        raise ValueError(f"Expected a local video file, got {video}")
+    video = local_path(video, "inputs")
     with new_run(output) as tmp:
         with video.open("rb") as file:
             digest = hashlib.file_digest(file, "sha256").hexdigest()

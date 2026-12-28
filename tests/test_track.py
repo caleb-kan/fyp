@@ -21,12 +21,14 @@ class TrackTest(unittest.TestCase):
         self.enterContext(patch("hand_tracking.runs.LOCAL", local))
         self.runs = local / "runs"
         self.runs.mkdir(parents=True)
+        self.inputs = local / "inputs"
+        self.inputs.mkdir()
         self.output = self.runs / "output"
         self.load = self.enterContext(patch("hand_tracking.track.load_wilor"))
         self.load.return_value.side_effect = lambda images: [[] for _ in images]
 
     def clip(self, *options, name="clip.mov", codec="png", pts="N*N+5"):
-        path = self.root / name
+        path = self.inputs / name
         source = ["-f", "lavfi", "-i", "testsrc=size=96x64:rate=10"]
         timing = ["-frames:v", "3", "-vf", f"setpts={pts}", "-fps_mode", "passthrough"]
         subprocess.run(
@@ -36,7 +38,7 @@ class TrackTest(unittest.TestCase):
         return path
 
     def rotate_and_mirror(self, video):
-        rotated = self.root / "phone.mov"
+        rotated = self.inputs / "phone.mov"
         options = ["-display_rotation", "90", "-display_hflip"]
         command = ["ffmpeg", "-v", "error", *options, "-i", video, "-c", "copy", rotated]
         subprocess.run(command, check=True)
@@ -160,6 +162,14 @@ class TrackTest(unittest.TestCase):
             output = self.runs / name
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, "local/runs/"):
                 track_video(video, output)
+        self.load.assert_not_called()
+        self.assertEqual(list(self.runs.iterdir()), [])
+
+    def test_videos_outside_inputs_are_rejected(self):
+        video = self.clip().rename(self.root / "clip.mov")
+        for path in (video, self.inputs / "../../clip.mov"):
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "local/inputs/"):
+                track_video(path, self.output)
         self.load.assert_not_called()
         self.assertEqual(list(self.runs.iterdir()), [])
 

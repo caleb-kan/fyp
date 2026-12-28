@@ -21,7 +21,7 @@ def main() -> None:
     track = commands.add_parser("track", help="Track the hand with WiLoR (needs an NVIDIA GPU)")
     compare = commands.add_parser("evaluate", help="Compare the labels with the predictions")
     for command in (label, track):
-        command.add_argument("video", type=Path, help="Local video file")
+        command.add_argument("video", type=Path, help="Video in local/inputs/")
     for command in (label, track, compare):
         command.add_argument("output", type=Path, help="New run directory in local/runs/")
     label.add_argument(

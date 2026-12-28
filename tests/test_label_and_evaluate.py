@@ -98,16 +98,17 @@ class LabelAndEvaluateTest(unittest.TestCase):
         self.enterContext(patch("hand_tracking.runs.LOCAL", self.root / "local"))
         self.runs = self.root / "local" / "runs"
         self.runs.mkdir(parents=True)
+        self.inputs = self.root / "local" / "inputs"
+        self.inputs.mkdir()
 
     def clip(self, name="slow-1.mkv", frames=FRAMES):
-        path = self.root / name
-        path.parent.mkdir(exist_ok=True)
+        path = self.inputs / name
         graph = (
             "color=black:s=320x240:r=10,format=gbrp,drawbox=40:200:4:4:red:fill,"
             "drawbox=240:200:4:4:blue:fill[b];color=white:s=4x4:r=10[d];"
             "[b][d]overlay=x=10+6*n:y=20+4*n:format=gbrp"
         )
-        command = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", graph]
+        command = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", graph]
         subprocess.run(
             [*command, "-frames:v", str(frames), "-c:v", "ffv1", "-pix_fmt", "bgr0", path],
             check=True,
@@ -174,14 +175,15 @@ class LabelAndEvaluateTest(unittest.TestCase):
         self.assertEqual(list(self.runs.iterdir()), [])
 
     def test_short_clip_is_rejected_before_labeling(self):
+        video = self.clip(frames=9)
         window = Window(self)
         with self.assertRaisesRegex(ValueError, "at least 10 frames"):
-            label_video(self.clip(frames=9), self.runs / "slow-1-labels", 8)
+            label_video(video, self.runs / "slow-1-labels", 8)
         self.assertEqual(window.shown, 0)
         self.assertEqual(list(self.runs.iterdir()), [])
 
     def test_labels_and_model_see_the_same_pixels(self):
-        phone = self.root / "phone-1.mov"
+        phone = self.inputs / "phone-1.mov"
         options = ["-display_rotation", "90", "-display_hflip", "-i", self.clip()]
         subprocess.run(["ffmpeg", "-v", "error", *options, "-c:v", "png", phone], check=True)
         self.label(phone)
@@ -298,7 +300,7 @@ class LabelAndEvaluateTest(unittest.TestCase):
 
     def test_labels_and_predictions_must_share_a_video(self):
         self.label(self.clip())
-        self.predict(self.clip("retake/slow-1.mkv", frames=39), lambda frame: [])
+        self.predict(self.clip(frames=39), lambda frame: [])
         with self.assertRaisesRegex(ValueError, "different videos"):
             evaluate(["slow-1"], self.runs / "pilot")
         self.assertFalse((self.runs / "pilot").exists())

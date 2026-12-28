@@ -50,8 +50,9 @@ affect them equally. Rest between clips.
 
 Trim each clip so that it starts and ends midway between two taps. That way the
 tap rate is right, the finger covers neither mark in the first frame and every
-frame shows tapping. Save it in `local/inputs/` and name it by speed and number,
-from `slow-1.mov` to `fastest-3.mov`.
+frame shows tapping. Save it in `local/inputs/`, the only folder that the
+commands read videos from. Name it by speed and number, from `slow-1.mov` to
+`fastest-3.mov`.
 
 ## 2. Label
 

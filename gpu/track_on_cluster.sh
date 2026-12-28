@@ -18,8 +18,9 @@ fail() {
     exit "${2:-1}"
 }
 same_video() {
-    digest=$(shasum -a 256 "$1")
-    [ "$(cut -d ' ' -f 1 "$2/source.sha256")" = "${digest%% *}" ]
+    video=$1 saved_run=$2
+    digest=$(shasum -a 256 "$video")
+    [ "$(cut -d ' ' -f 1 "$saved_run/source.sha256")" = "${digest%% *}" ]
 }
 
 [ $# -gt 0 ] || fail "Usage: gpu/track_on_cluster.sh local/inputs/slow-1.mov ..." 2
