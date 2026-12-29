@@ -52,7 +52,7 @@ trap 'ssh -S "$tmp/ssh" -O exit "$host" 2>/dev/null || :; rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 ssh -M -S "$tmp/ssh" -o ServerAliveInterval=60 -fN "$host"
 
-root=$(remote ws_find fyp) || fail "Set up the cluster first. See the README."
+root=$(remote ws_find fyp) || fail "Set up the cluster first. It needs a workspace named fyp with uv in local/bin."
 remote "umask 077 && mkdir -p $root/local/inputs $root/local/runs"
 copy --delete --exclude .venv --exclude __pycache__ --exclude .DS_Store hand_tracking gpu "$host:$root/"
 copy "$@" "$host:$root/local/inputs/"
