@@ -93,7 +93,7 @@ def prepare_take(video: Path, take: Path, split: str) -> None:
         shutil.copy(take / "source.sha256", folder)
         write_hits(folder / "hits.csv", played)
         with av.open(str(folder / "keys.mp4"), "w") as file:
-            options = {"crf": "14", "preset": "veryfast", "g": "120"}
+            options = {"crf": "14", "preset": "veryfast", "tune": "fastdecode", "g": "120"}
             stream = file.add_stream("libx264", rate=PADS.fps, options=options)
             stream.width, stream.height, stream.pix_fmt = SIZE, SIZE, "yuv420p"
             stream.codec_context.time_base = Fraction(1, 90000)
