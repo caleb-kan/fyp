@@ -1,6 +1,5 @@
 import csv
 import io
-import shutil
 import signal
 import subprocess
 import unittest
@@ -161,14 +160,14 @@ class Player:
 
 class SyncTest(RunsTest):
     # The finger touches the pads at these times in the video.
-    slow = (1.003, 1.501, 2.204, 2.598, 3.302)
+    slow = (1.003, 1.501, 2.204, 2.598, 3.002)
     playing = (4.011, 4.202, 4.399, 4.703, 4.951, 5.302, 5.497)
-    end = (6.103, 6.501, 7.196, 7.602, 8.299)
+    end = (6.103, 6.501, 7.196, 7.602, 8.099)
     OTHER_PAD = 4.703
 
-    def take(self, slow=slow, end=end, offset=0.8, rate=1.002):
+    def take(self):
         """Film a pad that turns white when touched, with a MIDI clock that runs fast."""
-        self.touches = [*slow, *self.playing, *end]
+        self.touches = [*self.slow, *self.playing, *self.end]
         lit = [touch for touch in self.touches if touch != self.OTHER_PAD]
         when = "+".join(f"between(t,{touch},{touch + 0.06})" for touch in lit)
         graph = (
@@ -183,18 +182,13 @@ class SyncTest(RunsTest):
             check=True,
         )
         hits = [
-            Hit((touch - offset) * rate, 40 if touch == self.OTHER_PAD else 36, 50 + number)
+            Hit(1.002 * touch, 40 if touch == self.OTHER_PAD else 36, 50 + number)
             for number, touch in enumerate(self.touches)
         ]
-        self.hits = [hit._replace(time_s=hit.time_s - hits[0].time_s) for hit in hits]
-        self.save_hits("midi", self.hits)
-        return video
-
-    def replace_midi(self, hits):
-        shutil.rmtree(self.runs / "midi")
         self.save_hits(
             "midi", [hit._replace(time_s=hit.time_s - hits[0].time_s) for hit in hits]
         )
+        return video
 
     def sync(self, video, first_hit=1):
         return sync_take(video, self.runs / "midi", self.runs / "take", first_hit)
@@ -226,13 +220,15 @@ class SyncTest(RunsTest):
             touch = self.touches[int(row["velocity"]) - 50]
             self.assertAlmostEqual(float(row["touch_s"]), touch, delta=1 / FPS)
 
-    def test_rejects_a_recording_that_is_one_slow_hit_off(self):
-        # A stray touch makes the hits look 0.5 s later than they were.
+    def test_rejects_a_first_hit_that_is_one_slow_hit_off(self):
+        # Off by one, 3 of the 5 slow hits at each end still line up, and so does even playing.
+        self.slow = (1, 1.5, 2.5, 3, 3.5)
+        self.playing = (4.25, 4.5, 4.75, 5, 5.25, 5.5)
+        self.end = (6.25, 6.75, 7.75, 8.25, 8.75)
         video = self.take()
-        self.replace_midi([Hit(-0.5, 36, 90), *self.hits])
         Player(self)
         with self.assertRaisesRegex(ValueError, "--first-hit"):
-            self.sync(video)
+            self.sync(video, first_hit=2)
         self.assertEqual([path.name for path in self.runs.iterdir()], ["midi"])
 
     def test_rejects_touches_marked_late(self):
@@ -253,8 +249,8 @@ class SyncTest(RunsTest):
 
     def test_explains_what_to_do_when_touches_are_missing(self):
         video = self.take()
-        Player(self, unclear=["Slow hit 1", "Slow hit 2", "Slow hit 3"])
-        with self.assertRaisesRegex(ValueError, "3 at the end.*--first-hit"):
+        Player(self, unclear=["Slow hit 2", "Slow hit 5"])
+        with self.assertRaisesRegex(ValueError, "4 at the end.*--first-hit"):
             self.sync(video)
         Player(self, unclear=["Played hit 1", "Played hit 2", "Played hit 3"])
         with self.assertRaisesRegex(ValueError, "3 clear touches in the playing"):
@@ -263,19 +259,28 @@ class SyncTest(RunsTest):
             self.sync(video, first_hit=60)
 
     def test_filming_can_stop_before_the_last_hit(self):
-        video = self.take()
-        self.replace_midi([*self.hits[:-1], self.hits[-1]._replace(time_s=30)])
+        video = self.inputs / "shorter.mov"
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", self.take(), "-t", "8", "-c", "copy", video],
+            check=True,
+        )
         Player(self)
         # The first hit lands at 1.003 seconds, so this also tests one late in its second.
         self.assertEqual(self.sync(video, first_hit=0.05).checked, 5)
 
-    def test_a_take_needs_uneven_slow_hits_on_one_pad(self):
+    def test_a_take_needs_two_then_three_slow_hits_on_one_pad(self):
         slow = [Hit(time, 36) for time in (0, 0.5, 1.5, 2, 2.5)]
         played = [Hit(4 + 0.2 * number, 36 + number % 2) for number in range(10)]
         end = [hit._replace(time_s=hit.time_s + 8) for hit in slow]
-        self.assertEqual(split_take([*slow, *played, *end]), ([*slow, *end], played[::2]))
+        take = [*slow, *played, *end]
+        self.assertEqual(split_take(take), ([*slow, *end], played[::2]))
         for name, hits in {
-            "stray touch": [Hit(-1, 41), *slow, *played, *end],
+            "stray touch": [Hit(-1, 41), *take],
+            "sync pad touched before": [Hit(-1, 36), *take],
+            "sync pad touched in the first pause": sorted([*take, Hit(1.16, 36)]),
+            "sync pad touched in the last pause": sorted([*take, Hit(8.84, 36)]),
+            "sync pad touched after": [*take, Hit(12, 36)],
+            "missed slow hit": [*slow[:2], *slow[3:], Hit(3.5, 36), *played, *end],
             "double trigger": [*slow, *played, end[0], Hit(8.02, 36), *end[1:]],
             "even start": [*(Hit(number / 2, 36) for number in range(5)), *played, *end],
             "even end": [*slow, *played, *(Hit(8 + number / 2, 36) for number in range(5))],

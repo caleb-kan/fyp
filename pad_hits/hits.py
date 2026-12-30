@@ -6,7 +6,7 @@ from typing import NamedTuple
 SYNC_HITS = 5  # Slow hits at the start and again at the end of every take.
 CHECK_HITS = 5  # Hits from the playing, which test the sync without setting it.
 MIN_GAP_S = 0.3
-MIN_UNEVENNESS_S = 0.1
+MIN_PAUSE_S = 0.1  # How much longer the pauses around the slow hits are than their other gaps.
 CHORD_S = 0.03
 
 
@@ -53,17 +53,18 @@ def split_take(hits: list[Hit]) -> tuple[list[Hit], list[Hit]]:
     if not (
         len(pads) == 1
         and len(played) >= CHECK_HITS
-        # This includes the pause between the slow hits and the playing.
         and min(gaps[:SYNC_HITS] + gaps[-SYNC_HITS:]) >= MIN_GAP_S
-        # In an even rhythm, a missed or extra hit could shift the whole take unnoticed.
-        and _is_uneven(gaps[: SYNC_HITS - 1])
-        and _is_uneven(gaps[1 - SYNC_HITS :])
+        # Two hits, a pause and three hits, with another pause next to the playing. Without
+        # this rhythm, a missed or extra hit could shift the whole take unnoticed.
+        and min(gaps[1], gaps[4]) - max(gaps[0], gaps[2], gaps[3]) >= MIN_PAUSE_S
+        and min(gaps[-5], gaps[-3]) - max(gaps[-4], gaps[-2], gaps[-1]) >= MIN_PAUSE_S
     ):
         raise ValueError(
-            f"This take can't be synced. It needs {SYNC_HITS} slow hits in an uneven rhythm on "
-            "one pad at each end, a pause between them and the playing, and at least "
-            f"{CHECK_HITS} hits on that pad in the playing. If you touched a pad by accident "
-            "before, between or after the slow hits, delete its row from hits.csv"
+            "This take can't be synced. It needs two slow hits, a longer pause and three more "
+            "slow hits on one pad at each end, a longer pause between them and the playing, and "
+            f"at least {CHECK_HITS} hits on that pad in the playing. If you touched a pad by "
+            "accident before, between or after the slow hits, delete its row from hits.csv. "
+            "Otherwise record a new take"
         )
     return slow, played
 
@@ -74,7 +75,3 @@ def split_playing(hits: list[Hit]) -> tuple[float, float, list[Hit]]:
     start = (times[SYNC_HITS - 1] + times[SYNC_HITS]) / 2
     stop = (times[-SYNC_HITS - 1] + times[-SYNC_HITS]) / 2
     return start, stop, hits[SYNC_HITS:-SYNC_HITS]
-
-
-def _is_uneven(gaps: list[float]) -> bool:
-    return max(gaps) - min(gaps) >= MIN_UNEVENNESS_S

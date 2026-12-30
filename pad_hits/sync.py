@@ -71,13 +71,13 @@ def _find_touch(
     return None
 
 
-def _fit(touches: Touches) -> np.polynomial.Polynomial:
+def _fit(touches: Touches, playing_start: float) -> np.polynomial.Polynomial:
     """Map MIDI time to video time with a line through the slow hits."""
-    middle = (touches[0][0].time_s + touches[-1][0].time_s) / 2 if touches else 0
-    early = sum(hit.time_s < middle for hit, _ in touches)
-    if min(early, len(touches) - early) < 3:
+    early = sum(hit.time_s < playing_start for hit, _ in touches)
+    # When the sync is one hit off, 3 of the 5 slow hits can still line up.
+    if min(early, len(touches) - early) < 4:
         raise ValueError(
-            "Mark at least 3 clear touches at the start and 3 at the end. "
+            "Mark at least 4 clear touches at the start and 4 at the end. "
             "If you couldn't see them, check --first-hit"
         )
     # The phone and the Mac keep slightly different time, so fit a rate and an offset.
@@ -129,7 +129,7 @@ def sync_take(video: Path, recording: Path, output: Path, first_hit: float) -> S
                 if touch is not None:
                     slow.append((hit, touch))
                     offset, width = touch - hit.time_s, 0.1
-            line = _fit(slow)
+            line = _fit(slow, played[0].time_s)
             # Check one random hit from each part of the playing, so none goes untested.
             edges = [len(played) * part // CHECK_HITS for part in range(CHECK_HITS + 1)]
             for number, (start, stop) in enumerate(pairwise(edges), 1):
