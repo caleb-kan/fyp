@@ -60,9 +60,9 @@ def _judge_notes(played: list[Hit], predicted: list[Hit]) -> np.ndarray:
 def _fit(recordings: list[np.ndarray]) -> np.ndarray:
     """Fit a line through the notes, with a separate starting level for each recording."""
     total = sum(
-        sums[1:, 1:] - np.outer(sums[0, 1:], sums[0, 1:]) / sums[0, 0]
+        # A recording without any matches has no timing errors, so all its sums are 0.
+        sums[1:, 1:] - np.outer(sums[0, 1:], sums[0, 1:]) / max(sums[0, 0], 1)
         for sums in recordings
-        if sums[0, 0]  # A recording without any matches has no timing errors.
     )
     if np.linalg.matrix_rank(total[:-1, :-1], tol=1e-6) < len(EFFECTS):
         raise ValueError("There are too few soft, fast or quickly repeated notes to compare")

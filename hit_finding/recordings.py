@@ -32,7 +32,7 @@ class Recording:
 
     def frames(self, start: int, stop: int) -> np.ndarray:
         """Return the images that the camera would take in part of the video."""
-        first, last = self.shown[start] - 0.001, self.shown[stop - 1] + 0.001
+        first, last = self.shown[start] - 1e-6, self.shown[stop - 1] + 1e-6
         # The cluster allows few threads, and more don't make these small videos any faster.
         frames = frames_between(self.video, first, last, threads=1)
         images = (image[:, :, 0] for _, image in frames)
