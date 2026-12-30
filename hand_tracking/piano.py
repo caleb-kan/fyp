@@ -10,7 +10,6 @@ smaller.
 
 import csv
 import math
-import subprocess
 from collections import defaultdict
 from collections.abc import Iterator
 from itertools import chain
@@ -27,7 +26,7 @@ from hand_tracking.runs import checksum, local_path
 from hand_tracking.video.frames import frames_between
 from hand_tracking.video.overlay import FINGERTIPS
 from hit_finding.keyboard import KEYS_HEIGHT, WHITE_WIDTH, WIDTH, key_center
-from hit_finding.pianovam import FOLDER, FPS, URL, download, keyboard_corners, metadata
+from hit_finding.pianovam import FOLDER, FPS, download, keyboard_corners, metadata
 
 # Three are from September 2024, when the videos show every image twice. That can show a hand one
 # frame late, which matters less for where a finger is than for when it lands.
@@ -59,9 +58,7 @@ def _labeled_frames(name: str, folder: Path) -> Iterator[tuple[np.ndarray, list[
     labels = _read_csv(download(f"Fingering_GT/{name}.tsv", folder), "\t")
     # Only the first part of each recording is labeled.
     end = max(float(label["onset"]) for label in labels) + 1
-    video = folder / "part.mp4"
-    part = ["-t", str(end), "-i", f"{URL}/Video/{name}.mp4", "-an", "-c", "copy"]
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *part, video], check=True)
+    video = download(f"Video/{name}.mp4", folder)
     waiting = sorted(labels, key=lambda label: float(label["onset"]))
     for time, image in frames_between(video, 0, end):
         rows = []
