@@ -5,10 +5,10 @@ from pathlib import Path
 
 import numpy as np
 
-from hand_tracking.video.frames import frame_times, frames_between
 from hit_finding.curves import hits_to_curves
 from hit_finding.instrument import Instrument
 from pad_hits.hits import Hit, read_hits
+from shared.frames import frame_times, frames_between
 
 EXAMPLE_S = 2
 PART_S = 10

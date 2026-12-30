@@ -1,5 +1,5 @@
 [project]
-name = "hand-tracking-gpu"
+name = "fyp-gpu"
 version = "0.1.0"
 description = "Environment for WiLoR and for training on an NVIDIA GPU"
 requires-python = ">=3.12,<3.13"

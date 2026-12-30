@@ -10,12 +10,12 @@ import av
 import cv2
 import numpy as np
 
-from hand_tracking import LOCAL
-from hand_tracking.runs import checksum, local_path, saved_checksum
-from hand_tracking.video.frames import frames_between
-from hand_tracking.video.window import ask, click, open_window
 from hit_finding.instrument import SPLITS, Instrument
 from pad_hits.hits import SYNC_HITS, Hit, read_hits, split_playing, write_hits
+from shared import LOCAL
+from shared.frames import frames_between
+from shared.runs import checksum, local_path, saved_checksum
+from shared.window import ask, click, open_window
 
 FOLDER = LOCAL / "pads"
 SIZE = 208

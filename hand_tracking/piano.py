@@ -21,13 +21,13 @@ import av
 import cv2
 import numpy as np
 
-from hand_tracking import LOCAL
-from hand_tracking.runs import checksum, local_path, saved_checksum
-from hand_tracking.video.frames import frames_between
-from hand_tracking.video.overlay import FINGERTIPS
+from hand_tracking.overlay import FINGERTIPS
 from hit_finding.keyboard import KEYS_HEIGHT, WHITE_WIDTH, WIDTH, key_center
 from hit_finding.pianovam import FOLDER, FPS, download, keyboard_corners, metadata
 from pad_hits.hits import strike_times
+from shared import LOCAL
+from shared.frames import frames_between
+from shared.runs import checksum, local_path, saved_checksum
 
 # Three are from September 2024, when the videos show every image twice. That can show a hand one
 # frame late, which matters less for where a finger is than for when it lands.

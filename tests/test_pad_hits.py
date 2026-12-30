@@ -11,11 +11,11 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 
-from hand_tracking.video.frames import decode, frame_times, frames_between
 from pad_hits.__main__ import main
 from pad_hits.hits import Hit, read_hits, split_take, write_hits
 from pad_hits.record import count_doubles, record_hits
 from pad_hits.sync import sync_take
+from shared.frames import decode, frame_times, frames_between
 
 FPS = 120
 
@@ -23,7 +23,7 @@ FPS = 120
 class RunsTest(unittest.TestCase):
     def setUp(self):
         root = Path(self.enterContext(TemporaryDirectory())).resolve() / "local"
-        self.enterContext(patch("hand_tracking.runs.LOCAL", root))
+        self.enterContext(patch("shared.runs.LOCAL", root))
         self.inputs = root / "inputs"
         self.runs = root / "runs"
         self.inputs.mkdir(parents=True)

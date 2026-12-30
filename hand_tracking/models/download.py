@@ -4,7 +4,7 @@ import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from hand_tracking import LOCAL
+from shared import LOCAL
 
 WILOR_REV = "fcb911312a38fa8badd30d9656a167485d61b8f9"
 WILOR_WEIGHTS_URL = (

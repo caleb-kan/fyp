@@ -5,13 +5,13 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader
 
-from hand_tracking.runs import new_run
 from hit_finding.curves import curves_to_hits, find_offset
 from hit_finding.instrument import SPLITS, Instrument
 from hit_finding.network import HitNetwork, MotionDetector
 from hit_finding.recordings import Examples, Parts, Recording, load_recordings
 from hit_finding.score import match_hits
 from pad_hits.hits import write_hits
+from shared.runs import new_run
 
 BATCH = 8
 WORKERS = 4

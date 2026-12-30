@@ -10,10 +10,10 @@ from statistics import median
 import cv2
 import numpy as np
 
-from hand_tracking.runs import local_path, video_run
-from hand_tracking.video.frames import frame_times, frames_between
-from hand_tracking.video.window import ask, click, open_window
 from pad_hits.hits import CHECK_HITS, Hit, read_hits, split_take, write_hits
+from shared.frames import frame_times, frames_between
+from shared.runs import local_path, video_run
+from shared.window import ask, click, open_window
 
 MAX_ERROR_S = 0.01  # For each slow hit.
 MAX_MEDIAN_S = 0.005  # For the hits from the playing, about one frame at 240 per second.

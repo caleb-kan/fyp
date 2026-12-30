@@ -9,8 +9,8 @@ from statistics import mean, median
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from hand_tracking.runs import local_path
 from pad_hits.hits import Hit, read_hits
+from shared.runs import local_path
 
 TOLERANCES_MS = (10, 20, 50)
 SHUFFLES = 20
