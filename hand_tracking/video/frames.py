@@ -124,5 +124,9 @@ def frame_times(video: Path) -> list[float]:
     """Read when each frame is shown, in seconds, without decoding the images."""
     with check_media_errors(), av.open(str(video.absolute()), options=OPTIONS) as source:
         stream = source.streams.video[0]
-        packets = [p for p in checked_packets(source, stream) if p.size and not p.is_discard]
-        return sorted(float(packet.pts * packet.time_base) for packet in packets)
+        # A long video at 240 fps has gigabytes of packets, so don't keep them.
+        return sorted(
+            float(packet.pts * packet.time_base)
+            for packet in checked_packets(source, stream)
+            if packet.size and not packet.is_discard
+        )
