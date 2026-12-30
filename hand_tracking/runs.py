@@ -40,14 +40,17 @@ def new_run(output: Path) -> Iterator[Path]:
             raise
 
 
+def checksum(video: Path) -> str:
+    with video.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
 @contextmanager
 def video_run(video: Path, output: Path) -> Iterator[Path]:
     """Create a run that records which video it came from."""
     video = local_path(video, "inputs")
     with new_run(output) as tmp:
-        with video.open("rb") as file:
-            digest = hashlib.file_digest(file, "sha256").hexdigest()
-        (tmp / "source.sha256").write_text(f"{digest}  {video.name}\n")
+        (tmp / "source.sha256").write_text(f"{checksum(video)}  {video.name}\n")
         yield tmp
 
 

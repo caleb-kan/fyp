@@ -31,18 +31,22 @@ LEFT_OUT = (
 FPS = 60
 
 
-def _download(name: str, folder: Path) -> Path:
+def download(name: str, folder: Path) -> Path:
     path = folder / Path(name).name
     options = ["-q", "-fsSL", "--proto", "=https", "--retry", "5"]
     subprocess.run(["curl", *options, "-o", path, f"{URL}/{name}"], check=True)
     return path
 
 
+def keyboard_corners(recording: dict) -> list[list[float]]:
+    """Return the corners of the keyboard in the video, clockwise from the top left."""
+    corners = ("Point_LT", "Point_RT", "Point_RB", "Point_LB")
+    return [[float(value) for value in recording[name].split(",")] for name in corners]
+
+
 def crop_filter(recording: dict) -> str:
     """Cut out the keyboard and the space just below it."""
-    corners = ("Point_LT", "Point_RT", "Point_RB", "Point_LB")
-    points = [[float(value) for value in recording[name].split(",")] for name in corners]
-    (x1, y1), (x2, y2), (x3, y3), (x4, y4) = points
+    (x1, y1), (x2, y2), (x3, y3), (x4, y4) = keyboard_corners(recording)
     left, right = (x1 + x4) / 2, (x2 + x3) / 2
     top, bottom = (y1 + y2) / 2, (y3 + y4) / 2
     width, height = round(right - left), round((bottom - top) * HEIGHT / KEYS_HEIGHT)
@@ -93,14 +97,14 @@ def _folder(recording: dict) -> Path:
     return FOLDER / recording["split"] / recording["record_time"]
 
 
-def _metadata() -> list[dict]:
+def metadata() -> list[dict]:
     return list(json.loads((FOLDER / "metadata.json").read_text()).values())
 
 
 def _recordings(split: str) -> list[dict]:
     return [
         recording
-        for recording in _metadata()
+        for recording in metadata()
         if recording["split"] == split and not recording["record_time"].startswith(LEFT_OUT)
     ]
 
@@ -116,10 +120,10 @@ def _prepare(recording: dict) -> None:
         return
     output.parent.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=FOLDER) as tmp:
-        source = _download(f"Video/{name}.mp4", Path(tmp))
+        source = download(f"Video/{name}.mp4", Path(tmp))
         take = Path(tmp) / "take"
         take.mkdir()
-        write_hits(take / "hits.csv", read_notes(_download(f"TSV/{name}.tsv", Path(tmp))))
+        write_hits(take / "hits.csv", read_notes(download(f"TSV/{name}.tsv", Path(tmp))))
         # Keyframes every half second make it quick to read a short part later.
         encode = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-g", "30"]
         crop = ["-an", "-vf", crop_filter(recording), "-fps_mode", "passthrough"]
@@ -139,7 +143,7 @@ def _prepare(recording: dict) -> None:
 def prepare() -> None:
     """Download each recording once and keep only its keyboard and notes."""
     FOLDER.mkdir(mode=0o700, parents=True, exist_ok=True)
-    _download("metadata.json", FOLDER)
+    download("metadata.json", FOLDER)
     for split in SPLITS:
         for recording in _recordings(split):
             _prepare(recording)
