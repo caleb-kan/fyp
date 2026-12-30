@@ -28,7 +28,7 @@ CENTERS = {
 }
 CORNERS = {36: "bottom left", 39: "bottom right", 51: "top right", 48: "top left"}
 # At 240 frames per second, one missing frame is fine, but not two in a row or many in total.
-MAX_GAP_S = 0.01
+MAX_GAP_S = 0.011  # Phones round their times, so one missing frame can leave 10 ms.
 MAX_MISSING = 0.02
 SHARPNESS = 4  # Shrink from an image this many times larger, so that thin edges don't flicker.
 
