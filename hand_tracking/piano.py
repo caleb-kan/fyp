@@ -22,7 +22,7 @@ import cv2
 import numpy as np
 
 from hand_tracking import LOCAL
-from hand_tracking.runs import checksum, local_path
+from hand_tracking.runs import checksum, local_path, saved_checksum
 from hand_tracking.video.frames import frames_between
 from hand_tracking.video.overlay import FINGERTIPS
 from hit_finding.keyboard import KEYS_HEIGHT, WHITE_WIDTH, WIDTH, key_center
@@ -118,7 +118,7 @@ def _strikes_per_s(onsets: list[float]) -> float:
 def check_piano(run: Path) -> list[dict[str, str | int | float]]:
     """Measure how far WiLoR's fingertips are from the keys they pressed, in white keys."""
     run = local_path(run, "runs")
-    if (run / "source.sha256").read_text().split()[0] != checksum(VIDEO):
+    if saved_checksum(run) != checksum(VIDEO):
         raise ValueError(f"{run.name} doesn't come from the current {VIDEO.name}")
     keyboard = np.float32([[0, 0], [WIDTH, 0], [WIDTH, KEYS_HEIGHT], [0, KEYS_HEIGHT]])
     corners = {piece["record_time"]: keyboard_corners(piece) for piece in metadata()}

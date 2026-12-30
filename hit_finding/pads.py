@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 
 from hand_tracking import LOCAL
-from hand_tracking.runs import checksum, local_path
+from hand_tracking.runs import checksum, local_path, saved_checksum
 from hand_tracking.video.frames import frames_between
 from hand_tracking.video.window import ask, click, open_window
 from hit_finding.instrument import SPLITS, Instrument
@@ -73,12 +73,11 @@ def prepare_take(video: Path, take: Path, split: str) -> None:
     """Cut out the pads and the playing between the slow hits."""
     video, take = local_path(video, "inputs"), local_path(take, "runs")
     digest = checksum(video)
-    if (take / "source.sha256").read_text().split()[0] != digest:
+    if saved_checksum(take) != digest:
         raise ValueError(f"{take.name} doesn't come from {video.name}")
     output = FOLDER / split / take.name
     for other in chain.from_iterable(map(take_folders, SPLITS)):
-        same_video = (other / "source.sha256").read_text().split()[0] == digest
-        if other.name == take.name or same_video:
+        if other.name == take.name or saved_checksum(other) == digest:
             raise FileExistsError(f"{other} already has this take or video")
     hits = read_hits(take / "hits.csv")
     start, stop, played = split_playing(hits)
