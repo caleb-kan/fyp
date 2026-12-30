@@ -44,10 +44,10 @@ def _straighten(image: np.ndarray, view: np.ndarray) -> np.ndarray:
     return cv2.warpPerspective(image, view, (SHARPNESS * SIZE, SHARPNESS * SIZE))
 
 
-def _choose_view(video: Path, first: Hit, last: Hit) -> np.ndarray:
+def _choose_view(video: Path, before: Hit, after: Hit) -> np.ndarray:
     """Ask where the corner pads are, and return how to look at the pads from straight above."""
     images = [
-        next(frames_between(video, hit.time_s, hit.time_s + 1))[1] for hit in (first, last)
+        next(frames_between(video, hit.time_s, hit.time_s + 1))[1] for hit in (before, after)
     ]
     centers = SHARPNESS * np.float32([CENTERS[pad] for pad in CORNERS])
     with open_window():
@@ -63,7 +63,7 @@ def _choose_view(video: Path, first: Hit, last: Hit) -> np.ndarray:
                 place = SHARPNESS * x - 20, SHARPNESS * y + 10
                 cv2.putText(image, str(pad), place, cv2.FONT_HERSHEY_DUPLEX, 1, (0, 255, 0), 2)
         title = (
-            f"Is every number on its pad, and the finger on {first.pad}, in both? Space = yes"
+            f"Is every number on its pad, and the finger on {before.pad}, in both? Space = yes"
         )
         ask(cv2.resize(np.hstack(check), None, fx=0.7, fy=0.7), title, " ")
     return view
@@ -84,7 +84,7 @@ def prepare_take(video: Path, take: Path, split: str) -> None:
     unknown = {hit.pad for hit in played} - set(CENTERS)
     if unknown:
         raise ValueError(f"Expected pads {min(CENTERS)} to {max(CENTERS)}, got {unknown}")
-    view = _choose_view(video, hits[0], hits[-SYNC_HITS])
+    view = _choose_view(video, hits[SYNC_HITS - 1], hits[-SYNC_HITS])
     output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with TemporaryDirectory(dir=FOLDER) as tmp:
         folder = Path(tmp) / "take"

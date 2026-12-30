@@ -43,8 +43,9 @@ class PadsTest(unittest.TestCase):
 
     def film(self, hits, fps=240, edit="null"):
         """Film pads that turn white for 50 ms when they're hit."""
-        slow = [Hit(second, 36, 100) for second in (0.5, 1, 1.6, 2, 2.4)]
-        end = [hit._replace(time_s=hit.time_s + 5.9) for hit in slow]
+        # The first slow hit can be missing from the video, because four of the five are enough.
+        slow = [Hit(second, 36, 100) for second in (-0.1, 0.4, 1.1, 1.6, 2.1)]
+        end = [hit._replace(time_s=hit.time_s + 6.5) for hit in slow]
         hits = [*slow, *hits, *end]
         boxes = []
         for hit in hits:
@@ -88,7 +89,7 @@ class PadsTest(unittest.TestCase):
         self.assertEqual(lit, [[36], [36, 51]])
         (recording,) = load_recordings(PADS, "train", 240)
         self.assertEqual(recording.hits, hits)
-        self.assertAlmostEqual(recording.times[0], 2.7, delta=1 / 240)
+        self.assertAlmostEqual(recording.times[0], 2.55, delta=1 / 240)
         self.assertAlmostEqual(recording.times[-1], 5.45, delta=1 / 240)
         frames = recording.frames(0, len(recording.times))
         for hit in hits:
