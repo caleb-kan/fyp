@@ -14,6 +14,7 @@ from pad_hits.hits import Hit, read_hits
 
 TOLERANCES_MS = (10, 20, 50)
 SHUFFLES = 20
+PAUSE_S = 1
 NO_MATCH = 1e6
 
 Sides = tuple[list[Hit], list[Hit]]  # The hits played and predicted.
@@ -49,6 +50,12 @@ def _move(played: list[Hit], predicted: list[Hit], rng: random.Random) -> list[H
     ]
 
 
+def _count_in_pauses(played: list[Hit], predicted: list[Hit]) -> int:
+    """Count predictions over a second from every hit, such as when fingers stop above a pad."""
+    times = np.array([hit.time_s for hit in played])
+    return sum(np.abs(times - guess.time_s).min() > PAUSE_S for guess in predicted)
+
+
 def _score(recordings: list[Sides]) -> dict[str, float]:
     played, found = (sum(map(len, side)) for side in zip(*recordings, strict=True))
 
@@ -68,11 +75,16 @@ def _score(recordings: list[Sides]) -> dict[str, float]:
         row[f"chance_{ms}ms"] = 2 * chance / (played + found)
     # From the widest tolerance, which comes last.
     row["missed"], row["false"] = played - len(pairs), found - len(pairs)
+    row["false_in_pauses"] = sum(_count_in_pauses(*hits) for hits in recordings)
     errors = [1000 * (guess.time_s - hit.time_s) for hit, guess in pairs] or [math.nan]
     strengths = [abs(guess.velocity - hit.velocity) for hit, guess in pairs] or [math.nan]
+    velocities = [hit.velocity for hit, _ in pairs] or [math.nan]
+    middle = median(velocities)
     row["median_early_or_late_ms"] = median(errors)
     row["median_error_ms"] = median(map(abs, errors))
     row["mean_velocity_error"] = mean(strengths)
+    # How far out the velocities would be if every one were the middle one.
+    row["middle_velocity_error"] = mean(abs(velocity - middle) for velocity in velocities)
     return row
 
 

@@ -257,13 +257,13 @@ class ScoreTest(unittest.TestCase):
         root = Path(self.enterContext(TemporaryDirectory())).resolve() / "local"
         self.enterContext(patch("hand_tracking.runs.LOCAL", root))
         piano = root / "runs" / "piano"
-        played = [Hit(second, 60, 64) for second in range(1, 5)]
+        played = [Hit(second, 60, 70 + 2 * second) for second in range(1, 5)]
         # Two notes of the first recording are 15 ms early. The second is 30 ms late.
         early = [Hit(hit.time_s - 0.015 * (hit.time_s < 3), 60, 60) for hit in played]
         late = [Hit(hit.time_s + 0.03, 60, 74) for hit in played[:2]]
         for name, notes, found in (
             ("a", played, early),
-            ("b", played[:2], [*late, Hit(9, 60, 1)]),
+            ("b", played[:2], [*late, Hit(2.5, 62, 1), Hit(3.5, 60, 1)]),
         ):
             (piano / name).mkdir(parents=True)
             write_hits(piano / name / "played.csv", notes)
@@ -276,16 +276,19 @@ class ScoreTest(unittest.TestCase):
         )
         for name, expected in {
             "a": (4 / 8, 1, 1),
-            "b": (0, 0, 4 / 5),
-            "all": (4 / 13, 8 / 13, 12 / 13),
+            "b": (0, 0, 4 / 6),
+            "all": (4 / 14, 8 / 14, 12 / 14),
         }.items():
             found = [rows[name][f"f1_{ms}ms"] for ms in (10, 20, 50)]
             np.testing.assert_allclose(found, expected, err_msg=name)
-        self.assertEqual([rows["b"][name] for name in ("missed", "false")], [0, 1])
+        names = ("missed", "false", "false_in_pauses")
+        self.assertEqual([rows["b"][name] for name in names], [0, 2, 1])
+        self.assertEqual([rows["a"][name] for name in names], [0, 0, 0])
         self.assertAlmostEqual(rows["a"]["median_error_ms"], 7.5)
         self.assertAlmostEqual(rows["a"]["median_early_or_late_ms"], -7.5)
         self.assertAlmostEqual(rows["all"]["median_error_ms"], 15)
-        self.assertAlmostEqual(rows["all"]["mean_velocity_error"], (4 * 4 + 2 * 10) / 6)
+        self.assertAlmostEqual(rows["all"]["mean_velocity_error"], (12 + 14 + 16 + 18 + 2) / 6)
+        self.assertAlmostEqual(rows["all"]["middle_velocity_error"], (2 + 2 + 4 + 2) / 6)
 
         (root / "runs" / "other" / "a").mkdir(parents=True)
         (root / "runs" / "other" / "b").mkdir()
