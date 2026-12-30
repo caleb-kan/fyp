@@ -29,7 +29,6 @@ class PianoTest(unittest.TestCase):
             "hand_tracking.piano.FOLDER": local / "pianovam",
             "hit_finding.pianovam.FOLDER": local / "pianovam",
             "hand_tracking.piano.VIDEO": self.video,
-            "hand_tracking.piano.URL": self.source,
             "hand_tracking.piano.LABELED": ("slow", "fast"),
             "hand_tracking.piano.download": lambda name, folder: Path(
                 shutil.copy(self.source / name, folder)
