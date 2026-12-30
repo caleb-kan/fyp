@@ -103,11 +103,15 @@ def decode(video: Path) -> Iterator[tuple[av.VideoFrame, np.ndarray]]:
 
 
 def frames_between(
-    video: Path, start: float, stop: float
+    video: Path, start: float, stop: float, threads: int = 0
 ) -> Iterator[tuple[float, np.ndarray]]:
-    """Yield the time in seconds and image of each frame in part of a video."""
+    """Yield the time in seconds and image of each frame in part of a video.
+
+    With 0 threads, FFmpeg chooses how many to use.
+    """
     with check_media_errors(), av.open(str(video.absolute()), options=OPTIONS) as source:
         stream = source.streams.video[0]
+        stream.codec_context.thread_count = threads
         source.seek(round(max(start, 0) / stream.time_base), stream=stream)
         for frame in source.decode(stream):
             if frame.time >= stop:

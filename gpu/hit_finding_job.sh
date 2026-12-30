@@ -1,0 +1,15 @@
+#!/bin/sh
+# Slurm job for one hit_finding command. Submit it from the root of the project on the cluster:
+# sbatch gpu/hit_finding_job.sh find local/runs/piano-60 --fps 60
+#SBATCH --job-name=hits
+#SBATCH --gres=gpu:1
+#SBATCH --cpus-per-task=6
+#SBATCH --mem=24G
+#SBATCH --time=08:00:00
+#SBATCH --output=local/runs/hits-%j.log
+set -eu
+umask 077
+export UV_CACHE_DIR="$PWD/local/uv-cache" UV_PYTHON_INSTALL_DIR="$PWD/local/python"
+export OPENBLAS_NUM_THREADS=1 PYTHONUNBUFFERED=1
+local/bin/uv sync --project gpu --locked
+gpu/.venv/bin/python -m hit_finding "$@"

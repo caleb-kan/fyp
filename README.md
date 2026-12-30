@@ -26,9 +26,10 @@ each hit, the frame rate or the type of camera?
 |---|---|
 | `pad_hits/` | Records finger pads over MIDI, matches them to the video and scores predicted hits |
 | `hand_tracking/` | Tests how accurately [WiLoR](https://rolpotamias.github.io/WiLoR/), a 3D hand model, follows a fingertip |
-| `gpu/` | Runs WiLoR on a GPU cluster |
+| `hit_finding/` | Finds piano notes in video with a small network trained on [PianoVAM](https://arxiv.org/abs/2509.08800), a public set of piano videos with MIDI |
+| `gpu/` | Runs WiLoR and the training on a GPU cluster |
 
-Finding the hits in the video is the next step.
+Finding hits on finger pads is the next step.
 
 ## Set up
 
@@ -41,4 +42,4 @@ uv run python -m unittest
 ```
 
 Recordings, labels, model files and results stay in `local/`, which Git ignores.
-WiLoR and the MANO hand model it needs have their own licenses.
+WiLoR, the MANO hand model it needs and PianoVAM have their own licenses.

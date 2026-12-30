@@ -76,7 +76,10 @@ for clip in "$@"; do
     copy "$host:$root/local/runs/$name" "$tmp/runs/"
     same_video "$clip" "$tmp/runs/$name" || fail "The results for $name do not match $clip"
 done
-# Leave no recordings on the cluster, including any from runs that failed earlier.
-remote "rm -r $root/local/inputs $root/local/runs"
 mv "$tmp/runs/"* local/runs/
 echo "Saved the results in local/runs/"
+# Leave no recordings on the cluster, including any from runs that failed earlier.
+# Every run of a video holds its checksum. The runs of hit_finding don't, so they stay.
+remote "cd $root/local && rm -r inputs && for run in runs/*/; do
+    [ ! -e \"\$run/source.sha256\" ] || rm -r \"\$run\" || exit 1
+done" || fail "Some recordings may still be on the cluster. Delete them from $root/local"

@@ -21,7 +21,8 @@ def match_hits(
         return []
     times = np.array([hit.time_s for hit in played])[:, None]
     pads = np.array([hit.pad for hit in played])[:, None]
-    gaps = np.abs(times - [hit.time_s for hit in predicted])
+    # Hits are saved in microseconds. Rounding keeps a gap of exactly the tolerance inside it.
+    gaps = np.abs(times - [hit.time_s for hit in predicted]).round(6)
     allowed = (gaps <= tolerance_s) & (pads == [hit.pad for hit in predicted])
     rows, columns = linear_sum_assignment(np.where(allowed, gaps, NO_MATCH))
     return [(played[r], predicted[c]) for r, c in zip(rows, columns) if allowed[r, c]]

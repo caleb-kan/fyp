@@ -18,7 +18,7 @@ local/bin/uv sync --project gpu --locked
 for file in "$@"; do
     run="local/runs/${file%.*}"
     # After a dropped connection, keep finished runs that match the uploaded clip.
-    if [ -e "$run" ]; then
+    if [ -e "$run/source.sha256" ]; then
         digest=$(sha256sum "local/inputs/$file")
         if grep -q "^${digest%% *} " "$run/source.sha256"; then
             continue

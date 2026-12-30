@@ -1,7 +1,7 @@
 [project]
 name = "hand-tracking-gpu"
 version = "0.1.0"
-description = "Environment for tracking hands with WiLoR on an NVIDIA GPU"
+description = "Environment for WiLoR and for training on an NVIDIA GPU"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "av==16.1.0",
@@ -12,6 +12,7 @@ dependencies = [
     "pyrender==0.1.45",
     "pytorch-lightning==2.5.5",
     "scikit-image==0.24.0",
+    "scipy",
     "smplx==0.1.28",
     "timm==0.9.16",
     "torch==2.8.0",
