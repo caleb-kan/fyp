@@ -1,5 +1,6 @@
 import csv
 import subprocess
+import sys
 import unittest
 from fractions import Fraction
 from pathlib import Path
@@ -106,6 +107,12 @@ class TrackTest(unittest.TestCase):
                     plane.update(bytes([value]) * plane.buffer_size)
 
                 np.testing.assert_allclose(display_image(frame)[0, 0], expected, atol=2)
+
+    def test_frames_do_not_stay_in_memory(self):
+        frame = av.VideoFrame.from_ndarray(np.zeros((64, 64), np.uint8), "gray")
+        before = sys.getrefcount(frame)
+        display_image(frame)
+        self.assertEqual(sys.getrefcount(frame), before)
 
     def test_trimmed_video_keeps_visible_duration(self):
         video = self.clip(

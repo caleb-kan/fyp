@@ -4,6 +4,7 @@ from pathlib import Path
 
 import av
 import numpy as np
+from av.sidedata.sidedata import SideDataContainer
 
 OPTIONS = {"protocol_whitelist": "file", "err_detect": "explode"}
 
@@ -31,7 +32,8 @@ def display_image(frame: av.VideoFrame) -> np.ndarray:
         src_color_range=frame.color_range,
         dst_color_range="JPEG",
     )
-    matrix = frame.side_data.get("DISPLAYMATRIX")
+    # The frame would keep frame.side_data, which points back at it, so neither is freed at once.
+    matrix = SideDataContainer(frame).get("DISPLAYMATRIX")
     if matrix is None:
         return image
     if frame.rotation % 90:
