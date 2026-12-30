@@ -7,7 +7,6 @@ import numpy as np
 from hand_tracking.models.wilor import Hand
 
 FINGERTIPS = (4, 8, 12, 16, 20)
-INDEX_TIP = 8
 
 
 def draw_hand(image: np.ndarray, hand: Hand) -> None:
@@ -18,9 +17,8 @@ def draw_hand(image: np.ndarray, hand: Hand) -> None:
         finger = points[[0, tip - 3, tip - 2, tip - 1, tip]]
         cv2.polylines(image, [finger], False, color, width, cv2.LINE_AA)
         center = tuple(points[tip])
-        fill = (0, 215, 255) if tip == INDEX_TIP else color
         cv2.circle(image, center, 2 * width + 1, (20, 20, 20), -1, cv2.LINE_AA)
-        cv2.circle(image, center, 2 * width, fill, -1, cv2.LINE_AA)
+        cv2.circle(image, center, 2 * width, color, -1, cv2.LINE_AA)
 
 
 def overlay_stream(

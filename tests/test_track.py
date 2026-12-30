@@ -81,7 +81,7 @@ class TrackTest(unittest.TestCase):
                 [f.pts * f.time_base for f in frames], [0, Fraction(1, 10), Fraction(2, 5)]
             )
             red, green, blue = frames[0].to_ndarray(format="rgb24")[22, 68]
-            self.assertTrue(red > 180 and green > 150 and blue < 100)
+            self.assertTrue(green > 200 and red < 160 and blue < 120)  # Right hands are green.
 
     def test_rotated_and_mirrored_video_without_detections(self):
         video = self.clip()

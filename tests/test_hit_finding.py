@@ -104,7 +104,7 @@ class PianoVamTest(unittest.TestCase):
             return np.array(frame_times(video)) - 0.004
 
         with (
-            patch.object(pianovam, "_download", self.download),
+            patch.object(pianovam, "download", self.download),
             patch.object(pianovam, "camera_times", times),
         ):
             pianovam.prepare()

@@ -23,7 +23,7 @@ same_video() {
     [ "$(cut -d ' ' -f 1 "$saved_run/source.sha256")" = "${digest%% *}" ]
 }
 
-[ $# -gt 0 ] || fail "Usage: gpu/track_on_cluster.sh local/inputs/slow-1.mov ..." 2
+[ $# -gt 0 ] || fail "Usage: gpu/track_on_cluster.sh local/inputs/clip.mov ..." 2
 for clip in "$@"; do
     shift
     file=${clip##*/}
@@ -33,7 +33,7 @@ for clip in "$@"; do
         *) valid=false ;;
     esac
     if [ "$valid" = false ] || [ ! -f "$clip" ]; then
-        fail "Expected a video named like slow-1.mov, got $clip" 2
+        fail "Expected a video named like clip.mov, got $clip" 2
     fi
     run=local/runs/${file%.*}
     if [ ! -e "$run" ]; then
