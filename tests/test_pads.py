@@ -35,7 +35,7 @@ class PadsTest(unittest.TestCase):
         for name in ("namedWindow", "destroyAllWindows"):
             self.enterContext(patch.object(cv2, name))
         clicks = cycle([seen(pad) for pad in CORNERS])
-        self.enterContext(patch.object(pads, "click", lambda *_: next(clicks)))
+        self.enterContext(patch.object(pads, "click", side_effect=clicks))
         self.ask = self.enterContext(patch.object(pads, "ask"))
         self.video, self.take = root / "inputs" / "take.mov", root / "runs" / "take"
         self.video.parent.mkdir(parents=True)

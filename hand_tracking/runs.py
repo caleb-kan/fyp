@@ -52,3 +52,8 @@ def video_run(video: Path, output: Path) -> Iterator[Path]:
     with new_run(output) as tmp:
         (tmp / "source.sha256").write_text(f"{checksum(video)}  {video.name}\n")
         yield tmp
+
+
+def saved_checksum(run: Path) -> str:
+    """Return the checksum of the video that a run came from."""
+    return (run / "source.sha256").read_text().split()[0]
