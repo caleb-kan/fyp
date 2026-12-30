@@ -1,40 +1,78 @@
 """Compare the hits found in each test recording with its MIDI."""
 
 import math
+import random
 from collections import defaultdict
 from pathlib import Path
 from statistics import mean, median
 
+import numpy as np
+from scipy.optimize import linear_sum_assignment
+
 from hand_tracking.runs import local_path
 from pad_hits.hits import Hit, read_hits
-from pad_hits.score import TOLERANCES_MS, match_hits
 
-Sides = tuple[list[Hit], list[Hit]]  # The notes played and predicted.
+TOLERANCES_MS = (10, 20, 50)
+SHUFFLES = 20
+NO_MATCH = 1e6
+
+Sides = tuple[list[Hit], list[Hit]]  # The hits played and predicted.
 Recordings = dict[str, Sides]
 
 
-def match_notes(
+def match_hits(
     played: list[Hit], predicted: list[Hit], tolerance_s: float
 ) -> list[tuple[Hit, Hit]]:
-    """Match each key by itself, because a long recording is too large to match at once."""
+    """Pair as many hits on the same key as possible, then keep the closest pairing."""
     keys = defaultdict(lambda: ([], []))
     for side, hits in enumerate((played, predicted)):
         for hit in hits:
             keys[hit.pad][side].append(hit)
-    return [pair for sides in keys.values() for pair in match_hits(*sides, tolerance_s)]
+    pairs = []
+    for hits, guesses in keys.values():
+        times = [[hit.time_s for hit in side] for side in (hits, guesses)]
+        # Hits are saved in microseconds. Rounding keeps a gap of exactly the tolerance inside.
+        gaps = np.abs(np.subtract.outer(*times)).round(6)
+        allowed = gaps <= tolerance_s
+        rows, columns = linear_sum_assignment(np.where(allowed, gaps, NO_MATCH))
+        pairs += [(hits[r], guesses[c]) for r, c in zip(rows, columns) if allowed[r, c]]
+    return pairs
+
+
+def _move(played: list[Hit], predicted: list[Hit], rng: random.Random) -> list[Hit]:
+    """Move the predictions of each key by a random time, so they only match by chance."""
+    start, length = played[0].time_s, played[-1].time_s - played[0].time_s
+    shifts = defaultdict(lambda: rng.uniform(0, length) - start)
+    return [
+        hit._replace(time_s=(hit.time_s + shifts[hit.pad]) % length + start)
+        for hit in predicted
+    ]
 
 
 def _score(recordings: list[Sides]) -> dict[str, float]:
-    row = {"played": sum(len(played) for played, _ in recordings)}
-    total = row["played"] + sum(len(predicted) for _, predicted in recordings)
+    played, found = (sum(map(len, side)) for side in zip(*recordings, strict=True))
+
+    def match(recordings: list[Sides], ms: int) -> list[tuple[Hit, Hit]]:
+        return [pair for hits in recordings for pair in match_hits(*hits, ms / 1000)]
+
+    rng = random.Random(0)
+    moved = [
+        [(hits, _move(hits, guesses, rng)) for hits, guesses in recordings]
+        for _ in range(SHUFFLES)
+    ]
+    row = {"played": played}
     for ms in TOLERANCES_MS:
-        pairs = [pair for hits in recordings for pair in match_notes(*hits, ms / 1000)]
-        row[f"f1_{ms}ms"] = 2 * len(pairs) / total
+        pairs = match(recordings, ms)
+        row[f"f1_{ms}ms"] = 2 * len(pairs) / (played + found)
+        chance = mean(len(match(shuffle, ms)) for shuffle in moved)
+        row[f"chance_{ms}ms"] = 2 * chance / (played + found)
     # From the widest tolerance, which comes last.
-    errors = [1000 * abs(guess.time_s - hit.time_s) for hit, guess in pairs]
-    strengths = [abs(guess.velocity - hit.velocity) for hit, guess in pairs]
-    row["median_error_ms"] = median(errors or [math.nan])
-    row["mean_velocity_error"] = mean(strengths or [math.nan])
+    row["missed"], row["false"] = played - len(pairs), found - len(pairs)
+    errors = [1000 * (guess.time_s - hit.time_s) for hit, guess in pairs] or [math.nan]
+    strengths = [abs(guess.velocity - hit.velocity) for hit, guess in pairs] or [math.nan]
+    row["median_early_or_late_ms"] = median(errors)
+    row["median_error_ms"] = median(map(abs, errors))
+    row["mean_velocity_error"] = mean(strengths)
     return row
 
 

@@ -11,9 +11,10 @@ import numpy as np
 from hand_tracking.video.frames import frame_times
 from hit_finding import pianovam
 from hit_finding.curves import curves_to_hits, find_offset, hits_to_curves
-from hit_finding.keyboard import KEYS, key_center, key_weights
+from hit_finding.keyboard import KEYS, key_center
+from hit_finding.pianovam import PIANO
 from hit_finding.recordings import Examples, Parts, load_recordings
-from hit_finding.score import match_notes, print_scores, read_runs, score_run
+from hit_finding.score import _score, match_hits, print_scores, read_runs, score_run
 from pad_hits.hits import Hit, write_hits
 
 
@@ -22,7 +23,7 @@ class KeyboardTest(unittest.TestCase):
         stride = 8
         # Maps that hold their own x and y positions return the position of every key.
         y, x = np.mgrid[:16, :104] * stride + 0.5
-        found = np.stack([x.ravel(), y.ravel()]) @ key_weights(stride)
+        found = np.stack([x.ravel(), y.ravel()]) @ PIANO.weights(stride)
         np.testing.assert_allclose(found.T, [key_center(key) for key in KEYS], atol=1e-3)
         self.assertEqual(key_center(21), (8, 75))
         self.assertEqual(key_center(22), (16, 35))  # Black, between the first two white keys.
@@ -33,30 +34,45 @@ class CurvesTest(unittest.TestCase):
     def test_hits_survive_the_round_trip(self):
         hits = [Hit(1.003, 21, 30), Hit(1.017, 60, 90), Hit(1.5, 60, 100), Hit(1.98, 108, 64)]
         times = np.arange(180) / 60
-        found = curves_to_hits(*hits_to_curves(hits, times), times, 0.3)
+        found = curves_to_hits(*hits_to_curves(hits, times, KEYS), times, KEYS, 0.3)
         self.assertEqual([hit[1:] for hit in found], [hit[1:] for hit in hits])
         errors = [hit.time_s - other.time_s for hit, other in zip(found, hits)]
         self.assertLess(max(map(abs, errors)), 0.001)
 
     def test_a_shallow_dip_is_not_another_hit(self):
-        times = np.arange(120) / 60
-        for dip, threshold, count in ((0.82, 0.3, 1), (0.6, 0.3, 2), (0.6, 0.91, 1)):
-            with self.subTest(dip=dip, threshold=threshold):
+        for fps, dip, threshold, count in (
+            (60, 0.82, 0.3, 1),
+            (60, 0.6, 0.3, 2),
+            (60, 0.6, 0.91, 1),
+            (240, 0.82, 0.3, 1),
+            (240, 0.5, 0.3, 2),
+        ):
+            with self.subTest(fps=fps, dip=dip, threshold=threshold):
+                times = np.arange(2 * fps) / fps
                 curves, velocities = np.zeros((2, len(KEYS), len(times)))
-                curves[0, 57:64] = 0.8, 1, 0.88, dip, 0.88, 0.96, 0.8
-                found = curves_to_hits(curves, velocities, times, threshold)
+                heights = 0, 0.8, 1, 0.88, dip, 0.88, 0.96, 0.8, 0
+                curves[0] = np.interp(times, np.arange(56, 65) / 60, heights)
+                found = curves_to_hits(curves, velocities, times, KEYS, threshold)
                 self.assertEqual(len(found), count)
 
     def test_a_flat_top_is_one_hit(self):
         curves, velocities = np.zeros((2, len(KEYS), 120))
         curves[0, 59:63] = 1
-        (hit,) = curves_to_hits(curves, velocities, np.arange(120) / 60, 0.3)
+        (hit,) = curves_to_hits(curves, velocities, np.arange(120) / 60, KEYS, 0.3)
         self.assertAlmostEqual(hit.time_s, 60.5 / 60)
+
+    def test_times_a_hit_when_frames_are_not_evenly_spaced(self):
+        # iPhones round the time of each frame to 1/600 s.
+        times = np.round(np.arange(480) / 240 * 600) / 600
+        for second in (1, 1.001, 1.002, 1.003):
+            curves, velocities = hits_to_curves([Hit(second, 60, 64)], times, KEYS)
+            (hit,) = curves_to_hits(curves, velocities, times, KEYS, 0.3)
+            self.assertAlmostEqual(hit.time_s, second, delta=2e-4)
 
     def test_keeps_fast_repeats(self):
         times = np.arange(120) / 60
         hits = [Hit(1.002, 60, 64), Hit(1.072, 60, 64), Hit(1.01, 61, 64)]
-        found = curves_to_hits(*hits_to_curves(hits, times), times, 0.3)
+        found = curves_to_hits(*hits_to_curves(hits, times, KEYS), times, KEYS, 0.3)
         self.assertEqual(sorted(hit.pad for hit in found), [60, 60, 61])
 
     def test_finds_how_late_the_video_is(self):
@@ -66,8 +82,8 @@ class CurvesTest(unittest.TestCase):
         for offset in (0.045, -0.03):
             with self.subTest(offset=offset):
                 moved = [hit._replace(time_s=hit.time_s + offset) for hit in hits]
-                curves, _ = hits_to_curves(moved, times)
-                self.assertAlmostEqual(find_offset(curves, times, hits), offset)
+                curves, _ = hits_to_curves(moved, times, KEYS)
+                self.assertAlmostEqual(find_offset(curves, times, KEYS, hits), offset)
 
 
 class PianoVamTest(unittest.TestCase):
@@ -114,7 +130,7 @@ class PianoVamTest(unittest.TestCase):
         self.assertEqual([path.name for path in self.folder.glob("*/*")], ["piece"])
         for fps, images in ((60, range(5, 11)), (30, (5, 7, 9)), (15, (5, 9))):
             with self.subTest(fps=fps):
-                (recording,) = load_recordings("train", fps)
+                (recording,) = load_recordings(PIANO, "train", fps)
                 self.assertEqual(recording.hits, [Hit(0.5, 60, 36), Hit(2.5, 62, 47)])
                 np.testing.assert_allclose(recording.times, np.arange(240) / 60 - 0.004)
                 frames = recording.frames(5, 11)
@@ -156,7 +172,7 @@ class PianoVamTest(unittest.TestCase):
 
     def test_parts_cover_every_frame_once(self):
         self.prepare()
-        (recording,) = load_recordings("train", 15)
+        (recording,) = load_recordings(PIANO, "train", 15)
         self.enterContext(patch("hit_finding.recordings.PART_S", 1))
         for seconds, count in ((None, 4), (3, 3)):
             with self.subTest(seconds=seconds):
@@ -173,32 +189,53 @@ class PianoVamTest(unittest.TestCase):
 
     def test_examples_have_the_hits_at_the_time_of_the_video(self):
         self.prepare()
-        (recording,) = load_recordings("train", 15)
+        (recording,) = load_recordings(PIANO, "train", 15)
         # Exactly one example fits into this recording.
         recording.shown, recording.times = recording.shown[:120], recording.times[:120]
         recording.offset = 0.1
         frames, curves, velocities = Examples([recording], 1, 0)[0]
         np.testing.assert_array_equal(frames, recording.frames(0, 120))
-        (hit,) = curves_to_hits(curves, velocities, recording.times, 0.6)
+        (hit,) = curves_to_hits(curves, velocities, recording.times, KEYS, 0.6)
         self.assertEqual(hit.pad, 60)
         self.assertAlmostEqual(hit.time_s, 0.5 + recording.offset, delta=0.001)
 
     def test_rejects_other_frame_rates(self):
         for fps in (25, 0, -60):
             with self.subTest(fps=fps), self.assertRaisesRegex(ValueError, "divides 60"):
-                load_recordings("train", fps)
+                load_recordings(PIANO, "train", fps)
 
     def test_needs_every_recording(self):
         self.download("metadata.json", self.folder)
         with self.assertRaisesRegex(FileNotFoundError, "1 train recordings are missing"):
-            load_recordings("train", 60)
+            load_recordings(PIANO, "train", 60)
 
 
 class ScoreTest(unittest.TestCase):
-    def test_matches_each_key_by_itself(self):
-        played = [Hit(1, 60), Hit(1.01, 62)]
-        predicted = [Hit(1.012, 60), Hit(1.0, 64)]
-        self.assertEqual(match_notes(played, predicted, 0.02), [(played[0], predicted[0])])
+    def test_pairs_hits_on_the_same_key(self):
+        for name, played, predicted, pairs in (
+            ("other keys", [(1, 60), (1.01, 62)], [(1.012, 60), (1.0, 64)], [(0, 0)]),
+            ("closest", [(1, 60), (1.04, 60)], [(1.041, 60), (1.001, 60)], [(0, 1), (1, 0)]),
+            # Pairing the closest two first would miss a hit.
+            ("most", [(1, 60), (1.04, 60)], [(1.03, 60), (1.08, 60)], [(0, 0), (1, 1)]),
+            ("exactly the tolerance", [(373.475, 60)], [(373.525, 60)], [(0, 0)]),
+        ):
+            with self.subTest(name):
+                played, predicted = (
+                    [Hit(*hit) for hit in side] for side in (played, predicted)
+                )
+                self.assertEqual(
+                    match_hits(played, predicted, 0.05),
+                    [(played[a], predicted[b]) for a, b in pairs],
+                )
+
+    def test_chance_rises_with_playing_speed(self):
+        # Hits 145 ms apart, about 6.9 per second. A 50 ms window covers 100 of every 145 ms.
+        played = [Hit(4.6 + 0.145 * n, pad, 64) for n in range(100) for pad in range(36, 52)]
+        late = [hit._replace(time_s=hit.time_s + 0.07) for hit in played]
+        row = _score([(played, late)])
+        self.assertLess(row["f1_50ms"], 0.01)
+        self.assertAlmostEqual(row["chance_50ms"], 100 / 145, delta=0.06)
+        self.assertAlmostEqual(row["chance_10ms"], 20 / 145, delta=0.03)
 
     def test_scores_each_recording_and_all_together(self):
         root = Path(self.enterContext(TemporaryDirectory())).resolve() / "local"
@@ -228,7 +265,9 @@ class ScoreTest(unittest.TestCase):
         }.items():
             found = [rows[name][f"f1_{ms}ms"] for ms in (10, 20, 50)]
             np.testing.assert_allclose(found, expected, err_msg=name)
+        self.assertEqual([rows["b"][name] for name in ("missed", "false")], [0, 1])
         self.assertAlmostEqual(rows["a"]["median_error_ms"], 7.5)
+        self.assertAlmostEqual(rows["a"]["median_early_or_late_ms"], -7.5)
         self.assertAlmostEqual(rows["all"]["median_error_ms"], 15)
         self.assertAlmostEqual(rows["all"]["mean_velocity_error"], (4 * 4 + 2 * 10) / 6)
 

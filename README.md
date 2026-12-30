@@ -24,12 +24,12 @@ each hit, the frame rate or the type of camera?
 
 | Folder | What it does |
 |---|---|
-| `pad_hits/` | Records finger pads over MIDI, matches them to the video and scores predicted hits |
+| `pad_hits/` | Records finger pads over MIDI and matches the hits to the video |
 | `hand_tracking/` | Tracks hands with [WiLoR](https://rolpotamias.github.io/WiLoR/), a 3D hand model, and checks its fingertips on piano notes labeled by hand |
-| `hit_finding/` | Finds piano notes in video with a small network trained on [PianoVAM](https://arxiv.org/abs/2509.08800), a public set of piano videos with MIDI, and compares its timing on soft, fast and quickly repeated notes |
+| `hit_finding/` | Finds hits on piano keys or finger pads in video, and compares its timing on soft, fast and quickly repeated hits. The piano videos come from [PianoVAM](https://arxiv.org/abs/2509.08800), a public dataset with MIDI |
 | `gpu/` | Runs WiLoR and the training on a GPU cluster |
 
-Finding hits on finger pads is the next step.
+The next step is to record finger pads at 240 frames per second.
 
 ## Set up
 

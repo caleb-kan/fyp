@@ -7,24 +7,27 @@ import numpy as np
 
 from hand_tracking.video.frames import frame_times, frames_between
 from hit_finding.curves import hits_to_curves
-from hit_finding.pianovam import FPS, recording_folders
+from hit_finding.instrument import Instrument
 from pad_hits.hits import Hit, read_hits
 
 EXAMPLE_S = 2
 PART_S = 10
 CONTEXT_S = 1
+LIGHT = np.arange(256, dtype=np.float32) ** 2.2  # The light behind each pixel value.
 
 
 @dataclass
 class Recording:
-    """A video of the keyboard, with the notes from its MIDI."""
+    """A video of the keys, with the hits from its MIDI."""
 
     name: str
     video: Path
     hits: list[Hit]
     shown: np.ndarray  # When the video shows each frame.
     times: np.ndarray  # When the camera took it.
+    instrument: Instrument
     step: int  # A slower camera takes only one of every so many frames.
+    average: bool  # Whether it averages them instead.
     offset: float = 0.0  # Seconds that the video is later than the MIDI.
 
     def frames(self, start: int, stop: int) -> np.ndarray:
@@ -32,14 +35,26 @@ class Recording:
         first, last = self.shown[start] - 0.001, self.shown[stop - 1] + 0.001
         # The cluster allows few threads, and more don't make these small videos any faster.
         frames = frames_between(self.video, first, last, threads=1)
-        # Skipping frames copies a slower camera with the same exposure time.
-        return np.stack([image[:, :, 0] for _, image in islice(frames, 0, None, self.step)])
+        images = (image[:, :, 0] for _, image in frames)
+        if not self.average:
+            # Skipping frames copies a slower camera with the same exposure time.
+            return np.stack(list(islice(images, 0, None, self.step)))
+        images = np.stack(list(images))
+        # Averaging copies a longer exposure, in which a camera adds up the light.
+        starts = np.arange(0, len(images), self.step)
+        light = np.add.reduceat(LIGHT[images], starts)
+        counts = np.diff(starts, append=len(images))[:, None, None]
+        return ((light / counts) ** (1 / 2.2)).round().astype(np.uint8)
 
 
-def load_recordings(split: str, fps: int) -> list[Recording]:
-    if fps < 1 or FPS % fps:
-        raise ValueError(f"Choose a frame rate that divides {FPS}")
-    folders = recording_folders(split)
+def load_recordings(
+    instrument: Instrument, split: str, fps: int, average: bool = False
+) -> list[Recording]:
+    if fps < 1 or instrument.fps % fps:
+        raise ValueError(f"Choose a frame rate that divides {instrument.fps}")
+    folders = instrument.folders(split)
+    if not folders:
+        raise FileNotFoundError(f"There are no {split} recordings yet")
     missing = sum(not folder.exists() for folder in folders)
     if missing:
         raise FileNotFoundError(f"{missing} {split} recordings are missing. Run prepare first")
@@ -50,7 +65,9 @@ def load_recordings(split: str, fps: int) -> list[Recording]:
             read_hits(folder / "hits.csv"),
             np.array(frame_times(folder / "keys.mp4")),
             np.load(folder / "times.npy"),
-            FPS // fps,
+            instrument,
+            instrument.fps // fps,
+            average,
         )
         for folder in folders
     ]
@@ -70,25 +87,27 @@ class Examples:
     def __getitem__(self, index: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         rng = np.random.default_rng((*self.seed, index))
         recording = self.recordings[rng.choice(len(self.recordings), p=self.chances)]
-        length = EXAMPLE_S * FPS
+        length = EXAMPLE_S * recording.instrument.fps
         start = rng.integers(len(recording.times) - length + 1)
         times = recording.times[start : start + length] - recording.offset
-        return recording.frames(start, start + length), *hits_to_curves(recording.hits, times)
+        return recording.frames(start, start + length), *hits_to_curves(
+            recording.hits, times, recording.instrument.keys
+        )
 
 
 class Parts:
     """One recording in order, in parts that overlap so no hit is cut off at an edge."""
 
     def __init__(self, recording: Recording, seconds: int | None = None) -> None:
-        self.recording = recording
-        limit = seconds and seconds * FPS
-        self.length = len(recording.times[:limit])
+        self.recording, fps = recording, recording.instrument.fps
+        self.length = len(recording.times[: seconds and seconds * fps])
+        self.size, self.context = PART_S * fps, CONTEXT_S * fps
 
     def __len__(self) -> int:
-        return math.ceil(self.length / (PART_S * FPS))
+        return math.ceil(self.length / self.size)
 
     def __getitem__(self, index: int) -> tuple[np.ndarray, slice]:
-        size, context = PART_S * FPS, CONTEXT_S * FPS
-        start, stop = index * size, min((index + 1) * size, self.length)
-        first, last = max(0, start - context), min(len(self.recording.times), stop + context)
+        start, stop = index * self.size, min((index + 1) * self.size, self.length)
+        first = max(0, start - self.context)
+        last = min(len(self.recording.times), stop + self.context)
         return self.recording.frames(first, last), slice(start - first, stop - first)

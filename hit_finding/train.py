@@ -7,10 +7,10 @@ from torch.utils.data import DataLoader
 
 from hand_tracking.runs import new_run
 from hit_finding.curves import curves_to_hits, find_offset
-from hit_finding.network import HitNetwork
-from hit_finding.pianovam import SPLITS
+from hit_finding.instrument import SPLITS, Instrument
+from hit_finding.network import HitNetwork, MotionDetector
 from hit_finding.recordings import Examples, Parts, Recording, load_recordings
-from hit_finding.score import match_notes
+from hit_finding.score import match_hits
 from pad_hits.hits import write_hits
 
 BATCH = 8
@@ -20,19 +20,18 @@ VELOCITY_WEIGHT = 0.05
 # Between rounds, measure the offset of every training recording again.
 ROUNDS = (0.2, 0.2, 0.6)
 OFFSET_S = 120  # Seconds of each training recording used for that.
-THRESHOLDS = np.geomspace(0.01, 0.9, 25)
 TOLERANCE_S = 0.05
 
 
 @torch.inference_mode()
 def predict_curves(
-    network: HitNetwork, recording: Recording, seconds: int | None = None
+    model: nn.Module, recording: Recording, seconds: int | None = None
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Return the time of each frame, and the hit curves and velocities of every key."""
-    network.eval()
+    model.eval()
     answers = []
     for frames, inside in DataLoader(Parts(recording, seconds), None, num_workers=WORKERS):
-        answer = network(frames[None].cuda())[0].float().sigmoid()
+        answer = model(frames[None].cuda())[0].float().sigmoid()
         answers.append(answer[:, :, inside].cpu().numpy())
     curves, velocities = np.concatenate(answers, 2)
     return recording.times[: curves.shape[1]], curves, velocities
@@ -48,16 +47,17 @@ def _loss(
 
 
 def train(recordings: list[Recording], steps: int, seed: int) -> HitNetwork:
+    instrument = recordings[0].instrument
     torch.manual_seed(seed)
-    network = HitNetwork(recordings[0].step).cuda()
+    network = HitNetwork(instrument, recordings[0].step).cuda()
     optimizer = torch.optim.AdamW(network.parameters(), LEARNING_RATE, weight_decay=0.01)
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, steps)
     scaler = torch.amp.GradScaler()
     for number, share in enumerate(ROUNDS):
-        if number:
+        if number and not instrument.synced:
             for recording in recordings:
                 times, curves, _ = predict_curves(network, recording, OFFSET_S)
-                recording.offset = find_offset(curves, times, recording.hits)
+                recording.offset = find_offset(curves, times, instrument.keys, recording.hits)
             print("Offsets in ms:", *(round(1000 * r.offset) for r in recordings), flush=True)
         network.train()
         examples = Examples(recordings, round(share * steps) * BATCH, seed, number)
@@ -82,35 +82,54 @@ def train(recordings: list[Recording], steps: int, seed: int) -> HitNetwork:
 
 
 def _predict(
-    network: HitNetwork, recording: Recording
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    model: nn.Module, recording: Recording
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[int]]:
     """Predict a whole recording, with the times moved to match its MIDI."""
-    times, curves, velocities = predict_curves(network, recording)
-    recording.offset = find_offset(curves, times, recording.hits)
-    return curves, velocities, times - recording.offset
+    times, curves, velocities = predict_curves(model, recording)
+    keys = recording.instrument.keys
+    if not recording.instrument.synced:
+        recording.offset = find_offset(curves, times, keys, recording.hits)
+    return curves, velocities, times - recording.offset, keys
 
 
-def _best_threshold(network: HitNetwork, recordings: list[Recording]) -> float:
-    counts = np.zeros((len(THRESHOLDS), 2))
+def _best_threshold(
+    model: nn.Module, recordings: list[Recording], thresholds: np.ndarray
+) -> float:
+    counts = np.zeros((len(thresholds), 2))
     for recording in recordings:
-        curves = _predict(network, recording)
-        for row, threshold in enumerate(THRESHOLDS):
+        curves = _predict(model, recording)
+        for row, threshold in enumerate(thresholds):
             hits = curves_to_hits(*curves, threshold)
-            matched = match_notes(recording.hits, hits, TOLERANCE_S)
+            matched = match_hits(recording.hits, hits, TOLERANCE_S)
             counts[row] += 2 * len(matched), len(recording.hits) + len(hits)
-    return float(THRESHOLDS[np.argmax(counts[:, 0] / counts[:, 1])])
+    return float(thresholds[np.argmax(counts[:, 0] / counts[:, 1])])
 
 
-def find_hits(output: Path, fps: int, steps: int, seed: int) -> None:
+def find_hits(
+    output: Path,
+    instrument: Instrument,
+    fps: int,
+    average: bool,
+    steps: int,
+    seed: int,
+    motion: bool,
+) -> None:
     """Train, choose the threshold on the validation recordings and find the test hits."""
-    training, validation, test = (load_recordings(split, fps) for split in SPLITS)
+    training, validation, test = (
+        load_recordings(instrument, split, fps, average) for split in SPLITS
+    )
     with new_run(output) as tmp:
-        network = train(training, steps, seed)
-        torch.save(network.state_dict(), tmp / "model.pt")
-        threshold = _best_threshold(network, validation)
+        if motion:
+            model = MotionDetector(instrument, test[0].step).cuda()
+        else:
+            model = train(training, steps, seed)
+        torch.save(model.state_dict(), tmp / "model.pt")
+        # The picture changes little from one frame to the next, especially at 240 fps.
+        lowest = 0.001 if motion else 0.01
+        threshold = _best_threshold(model, validation, np.geomspace(lowest, 0.9, 25))
         print(f"Threshold {threshold:.3f}", flush=True)
         for recording in test:
-            hits = curves_to_hits(*_predict(network, recording), threshold)
+            hits = curves_to_hits(*_predict(model, recording), threshold)
             print(f"{recording.name}: offset {1000 * recording.offset:.0f} ms", flush=True)
             (tmp / recording.name).mkdir()
             write_hits(tmp / recording.name / "played.csv", recording.hits)

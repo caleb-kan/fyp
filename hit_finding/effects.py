@@ -9,9 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
-from hit_finding.score import Recordings, match_notes, read_runs
+from hit_finding.score import TOLERANCES_MS, Recordings, match_hits, read_runs
 from pad_hits.hits import Hit, strike_times
-from pad_hits.score import TOLERANCES_MS
 
 WINDOW_S = 5  # The playing speed at a note is the number of strikes in this time around it.
 REPEAT_S = 1 / 6  # A key that is played again within this time counts as a quick repeat.
@@ -49,7 +48,7 @@ def _judge_notes(played: list[Hit], predicted: list[Hit]) -> np.ndarray:
     outcomes = np.zeros((len(played), len(OUTCOMES)))
     outcomes[:, -2] = np.nan
     for column, ms in enumerate(TOLERANCES_MS):
-        pairs = match_notes(played, predicted, ms / 1000)
+        pairs = match_hits(played, predicted, ms / 1000)
         outcomes[[numbers[hit] for hit, _ in pairs], column] = 100
     # From the widest tolerance, which comes last.
     for hit, guess in pairs:

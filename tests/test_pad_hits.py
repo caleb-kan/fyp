@@ -16,7 +16,6 @@ from hand_tracking.video.frames import decode, frame_times, frames_between
 from pad_hits.__main__ import main
 from pad_hits.hits import Hit, read_hits, split_take, write_hits
 from pad_hits.record import count_doubles, record_hits
-from pad_hits.score import match_hits, score_take
 from pad_hits.sync import sync_take
 
 FPS = 120
@@ -35,11 +34,6 @@ class RunsTest(unittest.TestCase):
         (self.runs / name).mkdir()
         write_hits(self.runs / name / "hits.csv", hits)
         return self.runs / name
-
-    def save_run(self, name, hits, source="a"):
-        run = self.save_hits(name, hits)
-        (run / "source.sha256").write_text(f"{source}  take.mov\n")
-        return run
 
 
 class Pads:
@@ -151,7 +145,7 @@ class Player:
 
     def waitKey(self, _):
         if self.hit.startswith("Click"):
-            self.click(cv2.EVENT_LBUTTONDOWN, 900, 600, 0, None)
+            self.click(cv2.EVENT_LBUTTONDOWN, 800, 533, 0, None)
             return -1
         self.steps += 1
         if self.hit in self.unclear or self.steps > 400:
@@ -252,6 +246,10 @@ class SyncTest(RunsTest):
         Player(self, late={f"Slow hit {number}": 4 for number in range(6, 11)})
         with self.assertRaisesRegex(ValueError, "playing doesn't"):
             self.sync(video)
+        # Even one frame, or 8 ms, is too much when most of the played hits are late.
+        Player(self, late={f"Played hit {number}": 1 for number in range(1, 6)})
+        with self.assertRaisesRegex(ValueError, "playing doesn't"):
+            self.sync(video)
 
     def test_explains_what_to_do_when_touches_are_missing(self):
         video = self.take()
@@ -305,73 +303,6 @@ class SyncTest(RunsTest):
                 np.testing.assert_array_equal(image, other)
 
 
-class ScoreTest(RunsTest):
-    def take(self, played):
-        """Surround the played hits with sync hits a second apart."""
-        before = [Hit(float(second), 36, 100) for second in range(5)]
-        after = [Hit(100.0 + second, 36, 100) for second in range(5)]
-        return self.save_run("take", [*before, *played, *after])
-
-    def score(self, played, predicted):
-        return score_take(self.take(played), self.save_run("predicted", predicted))
-
-    def test_counts_missed_false_and_mistimed_hits(self):
-        played = [Hit(10, 36, 80), Hit(20, 37, 60), Hit(30, 38, 40), Hit(40, 39, 20)]
-        predicted = [
-            Hit(2.0, 36, 100),  # A sync hit, which is not scored
-            Hit(10.008, 36, 90),
-            Hit(19.985, 37, 40),
-            Hit(30.001, 36, 40),  # The wrong pad
-            Hit(40.030, 39, None),
-            Hit(40.045, 39, None),  # A double hit
-        ]
-        result = self.score(played, predicted)
-        self.assertEqual((result["played"], result["predicted"]), (4, 5))
-        # Three gaps of 10 seconds. The pauses around the playing don't count.
-        self.assertAlmostEqual(result["hits_per_s"], 0.1)
-        self.assertAlmostEqual(result["f1_10ms"], 2 * 1 / 9)
-        self.assertAlmostEqual(result["f1_20ms"], 2 * 2 / 9)
-        self.assertAlmostEqual(result["f1_50ms"], 2 * 3 / 9)
-        self.assertEqual((result["missed"], result["false"]), (1, 2))
-        self.assertAlmostEqual(result["median_early_or_late_ms"], 8, places=3)
-        self.assertAlmostEqual(result["median_error_ms"], 15, places=3)
-        self.assertEqual(result["mean_velocity_error"], 15)
-
-    def test_pairs_each_hit_with_the_closest_prediction(self):
-        result = self.score([Hit(10, 36), Hit(10.04, 36)], [Hit(10.041, 36), Hit(10.001, 36)])
-        self.assertAlmostEqual(result["median_error_ms"], 1, places=3)
-
-    def test_predictions_need_the_same_video_but_not_velocities(self):
-        take = self.take([Hit(10, 36, 80), Hit(11, 36, 80)])
-        predicted = self.save_run("predicted", [])
-        (predicted / "hits.csv").write_text("time_s,pad\n10,36\n11,36\n")
-        self.assertEqual(score_take(take, predicted)["f1_10ms"], 1)
-        other = self.save_run("other", [Hit(10, 36)], source="b")
-        with self.assertRaisesRegex(ValueError, "take and other come from different videos"):
-            score_take(take, other)
-        # The folder from record also has hits.csv, but its times aren't video times.
-        recording = self.save_hits("take-midi", [Hit(10, 36)])
-        with self.assertRaisesRegex(FileNotFoundError, "take-midi/source.sha256"):
-            score_take(recording, predicted)
-
-    def test_does_not_miss_a_hit_to_get_a_closer_pair(self):
-        result = self.score([Hit(10, 36), Hit(10.04, 36)], [Hit(10.03, 36), Hit(10.08, 36)])
-        self.assertEqual(result["missed"], 0)
-
-    def test_a_gap_of_exactly_the_tolerance_counts(self):
-        played, predicted = [Hit(373.525, 36)], [Hit(373.535, 36)]
-        self.assertEqual(len(match_hits(played, predicted, 0.01)), 1)
-
-    def test_chance_rises_with_playing_speed(self):
-        # Hits 145 ms apart, about 6.9 per second. A 50 ms window covers 100 of every 145 ms.
-        played = [Hit(4.6 + 0.145 * number, 36) for number in range(655)]
-        late = [hit._replace(time_s=hit.time_s + 0.07) for hit in played]
-        result = self.score(played, late)
-        self.assertLess(result["f1_50ms"], 0.01)
-        self.assertAlmostEqual(result["chance_50ms"], 100 / 145, delta=0.06)
-        self.assertAlmostEqual(result["chance_10ms"], 20 / 145, delta=0.03)
-
-
 class CommandTest(RunsTest):
     def test_record_keeps_a_take_that_cannot_be_synced(self):
         output, errors = io.StringIO(), io.StringIO()
@@ -386,25 +317,14 @@ class CommandTest(RunsTest):
         self.assertIn("Saved 1 hits", output.getvalue())
         self.assertIn("can't be synced", errors.getvalue())
 
-    def test_prints_scores_and_reports_errors_without_a_traceback(self):
-        hits = [Hit(float(second), 36, 100) for second in range(12)]
-        output, errors = io.StringIO(), io.StringIO()
-        take = str(self.save_run("take", hits))
-        predicted = str(self.save_run("predicted", hits))
-        with patch("sys.argv", ["pad_hits", "score", take, predicted]), redirect_stdout(output):
-            main()
-        self.assertIn("f1_10ms: 1\n", output.getvalue())
+    def test_reports_errors_without_a_traceback(self):
+        errors = io.StringIO()
         with (
-            patch("sys.argv", ["pad_hits", "score", take, predicted]),
-            patch("pad_hits.__main__.score_take", return_value={"played": 1234}),
-            redirect_stdout(output),
-        ):
-            main()
-        self.assertIn("played: 1234\n", output.getvalue())
-        with (
-            patch("sys.argv", ["pad_hits", "score", take, "predicted.csv"]),
+            patch(
+                "sys.argv", ["pad_hits", "sync", "take.mov", "midi", "out", "--first-hit", "1"]
+            ),
             redirect_stderr(errors),
             self.assertRaises(SystemExit),
         ):
             main()
-        self.assertIn("local/runs/<name>", errors.getvalue())
+        self.assertIn("error: ", errors.getvalue())
