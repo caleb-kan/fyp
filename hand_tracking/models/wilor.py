@@ -7,8 +7,8 @@ from itertools import batched
 
 import numpy as np
 
-from hand_tracking import LOCAL
 from hand_tracking.models.download import prepare_wilor
+from shared import LOCAL
 
 
 @dataclass

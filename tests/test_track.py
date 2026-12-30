@@ -11,14 +11,14 @@ import numpy as np
 
 from hand_tracking.models.wilor import Hand, crop_to_image
 from hand_tracking.track import track_video
-from hand_tracking.video.frames import display_image
+from shared.frames import display_image
 
 
 class TrackTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory()))
         local = self.root / "local"
-        self.enterContext(patch("hand_tracking.runs.LOCAL", local))
+        self.enterContext(patch("shared.runs.LOCAL", local))
         self.runs = local / "runs"
         self.runs.mkdir(parents=True)
         self.inputs = local / "inputs"

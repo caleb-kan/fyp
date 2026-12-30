@@ -12,11 +12,11 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from hand_tracking import LOCAL
-from hand_tracking.video.frames import frame_times, frames_between
 from hit_finding.instrument import SPLITS, Instrument
 from hit_finding.keyboard import HEIGHT, KEYS, KEYS_HEIGHT, WIDTH, key_center
 from pad_hits.hits import Hit, write_hits
+from shared import LOCAL
+from shared.frames import frame_times, frames_between
 
 FOLDER = LOCAL / "pianovam"
 URL = (

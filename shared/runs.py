@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from hand_tracking import LOCAL
+from shared import LOCAL
 
 
 def local_path(path: Path, folder: str) -> Path:

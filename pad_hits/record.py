@@ -6,8 +6,8 @@ from pathlib import Path
 
 import rtmidi
 
-from hand_tracking.runs import new_run
 from pad_hits.hits import Hit, write_hits
+from shared.runs import new_run
 
 NOTE_ON = 0x90
 DOUBLE_S = 0.04

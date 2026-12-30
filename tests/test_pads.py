@@ -9,12 +9,12 @@ from unittest.mock import patch
 import cv2
 import numpy as np
 
-from hand_tracking.runs import checksum
-from hand_tracking.video.window import ask
 from hit_finding import pads
 from hit_finding.pads import CENTERS, CORNERS, PADS, prepare_take
 from hit_finding.recordings import load_recordings
 from pad_hits.hits import Hit, write_hits
+from shared.runs import checksum
+from shared.window import ask
 
 # A camera that looks at the pads from one side, so they don't form a square.
 VIEW = cv2.getPerspectiveTransform(
@@ -30,7 +30,7 @@ def seen(pad):
 class PadsTest(unittest.TestCase):
     def setUp(self):
         root = Path(self.enterContext(TemporaryDirectory())).resolve() / "local"
-        self.enterContext(patch("hand_tracking.runs.LOCAL", root))
+        self.enterContext(patch("shared.runs.LOCAL", root))
         self.enterContext(patch.object(pads, "FOLDER", root / "pads"))
         for name in ("namedWindow", "destroyAllWindows"):
             self.enterContext(patch.object(cv2, name))
@@ -141,7 +141,7 @@ class PadsTest(unittest.TestCase):
         self.assertEqual(list(pads.FOLDER.glob("*/*")), [])
 
     def test_a_click_does_not_replace_a_key(self):
-        with patch("hand_tracking.video.window.cv2") as window:
+        with patch("shared.window.cv2") as window:
             window.getWindowProperty.return_value = 1
 
             def click_then_press_space(_):

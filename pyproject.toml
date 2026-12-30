@@ -1,5 +1,5 @@
 [project]
-name = "hand-tracking"
+name = "fyp"
 version = "0.1.0"
 description = "Music as a Testbed for Visual Perception of Fast Human Motion"
 requires-python = ">=3.12,<3.13"

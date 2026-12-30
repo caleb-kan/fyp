@@ -8,7 +8,6 @@ from unittest.mock import patch
 import av
 import numpy as np
 
-from hand_tracking.video.frames import frame_times
 from hit_finding import pianovam
 from hit_finding.curves import curves_to_hits, find_offset, hits_to_curves
 from hit_finding.keyboard import KEYS, key_center
@@ -16,6 +15,7 @@ from hit_finding.pianovam import PIANO
 from hit_finding.recordings import Examples, Parts, load_recordings
 from hit_finding.score import _score, match_hits, print_scores, read_runs, score_run
 from pad_hits.hits import Hit, write_hits
+from shared.frames import frame_times
 
 
 class KeyboardTest(unittest.TestCase):
@@ -255,7 +255,7 @@ class ScoreTest(unittest.TestCase):
 
     def test_scores_each_recording_and_all_together(self):
         root = Path(self.enterContext(TemporaryDirectory())).resolve() / "local"
-        self.enterContext(patch("hand_tracking.runs.LOCAL", root))
+        self.enterContext(patch("shared.runs.LOCAL", root))
         piano = root / "runs" / "piano"
         played = [Hit(second, 60, 70 + 2 * second) for second in range(1, 5)]
         # Two notes of the first recording are 15 ms early. The second is 30 ms late.

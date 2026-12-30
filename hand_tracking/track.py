@@ -6,9 +6,9 @@ from pathlib import Path
 import av
 
 from hand_tracking.models.wilor import load_wilor
-from hand_tracking.runs import video_run
-from hand_tracking.video.frames import decode
-from hand_tracking.video.overlay import overlay_stream, render_frame
+from hand_tracking.overlay import overlay_stream, render_frame
+from shared.frames import decode
+from shared.runs import video_run
 
 
 def track_video(video: Path, output: Path, batch_size: int = 8) -> tuple[int, int]:

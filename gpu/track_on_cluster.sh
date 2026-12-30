@@ -47,14 +47,14 @@ done
 [ $# -gt 0 ] || exit 0
 
 # Share one connection between all the steps below.
-tmp=$(mktemp -d /tmp/hand-tracking.XXXXXX)
+tmp=$(mktemp -d /tmp/fyp.XXXXXX)
 trap 'ssh -S "$tmp/ssh" -O exit "$host" 2>/dev/null || :; rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 ssh -M -S "$tmp/ssh" -o ServerAliveInterval=60 -fN "$host"
 
 root=$(remote ws_find fyp) || fail "Set up the cluster first. It needs a workspace named fyp with uv in local/bin."
 remote "umask 077 && mkdir -p $root/local/inputs $root/local/runs"
-copy --delete --exclude .venv --exclude __pycache__ --exclude .DS_Store hand_tracking gpu "$host:$root/"
+copy --delete --exclude .venv --exclude __pycache__ --exclude .DS_Store hand_tracking shared gpu "$host:$root/"
 copy "$@" "$host:$root/local/inputs/"
 
 files=
@@ -64,7 +64,7 @@ done
 echo "Waiting for a GPU. Check the queue with: ssh $host squeue --me"
 log=local/runs/cluster.log
 # Create the log here first. The shared drive can otherwise cache it as missing.
-remote "cd $root && : > $log && sbatch --wait --partition=$partition gpu/slurm_job.sh$files || {
+remote "cd $root && : > $log && sbatch --wait --partition=$partition gpu/hand_tracking_job.sh$files || {
     tail -n 30 $log >&2
     exit 1
 }"

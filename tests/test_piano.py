@@ -9,9 +9,9 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from hand_tracking.piano import check_piano, prepare_piano
-from hand_tracking.runs import checksum
-from hand_tracking.video.frames import frames_between
 from hit_finding import pianovam
+from shared.frames import frames_between
+from shared.runs import checksum
 
 HEADER = "onset\tkey_offset\tframe_offset\tnote\tvelocity\thand\tfinger\n"
 
@@ -25,7 +25,7 @@ class PianoTest(unittest.TestCase):
         self.video = local / "inputs" / "piano-fingers.mp4"
         self.source = self.root / "source"
         for name, value in {
-            "hand_tracking.runs.LOCAL": local,
+            "shared.runs.LOCAL": local,
             "hand_tracking.piano.FOLDER": local / "pianovam",
             "hit_finding.pianovam.FOLDER": local / "pianovam",
             "hand_tracking.piano.VIDEO": self.video,
