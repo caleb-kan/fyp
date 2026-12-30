@@ -13,7 +13,7 @@ import numpy as np
 from hit_finding.instrument import SPLITS, Instrument
 from pad_hits.hits import SYNC_HITS, Hit, read_hits, split_playing, write_hits
 from shared import LOCAL
-from shared.frames import frames_between
+from shared.frames import display_image, frames_between
 from shared.runs import checksum, local_path, saved_checksum
 from shared.window import ask, click, open_window
 
@@ -47,7 +47,8 @@ def _straighten(image: np.ndarray, view: np.ndarray) -> np.ndarray:
 def _choose_view(video: Path, before: Hit, after: Hit) -> np.ndarray:
     """Ask where the corner pads are, and return how to look at the pads from straight above."""
     images = [
-        next(frames_between(video, hit.time_s, hit.time_s + 1))[1] for hit in (before, after)
+        display_image(next(frames_between(video, hit.time_s, hit.time_s + 1)))
+        for hit in (before, after)
     ]
     centers = SHARPNESS * np.float32([CENTERS[pad] for pad in CORNERS])
     with open_window():
@@ -97,13 +98,13 @@ def prepare_take(video: Path, take: Path, split: str) -> None:
             stream.width, stream.height, stream.pix_fmt = SIZE, SIZE, "yuv420p"
             stream.codec_context.time_base = Fraction(1, 90000)
             times = []
-            for time, image in frames_between(video, start, stop):
-                times.append(time)
-                large = _straighten(image, view)
+            for source in frames_between(video, start, stop):
+                times.append(source.time)
+                large = _straighten(display_image(source), view)
                 small = cv2.resize(large, (SIZE, SIZE), interpolation=cv2.INTER_AREA)
                 gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
                 frame = av.VideoFrame.from_ndarray(gray, "gray")
-                frame.pts, frame.time_base = round(90000 * time), Fraction(1, 90000)
+                frame.pts, frame.time_base = round(90000 * source.time), Fraction(1, 90000)
                 file.mux(stream.encode(frame))
             file.mux(stream.encode())
         gaps = np.diff(times)

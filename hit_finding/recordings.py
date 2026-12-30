@@ -8,7 +8,7 @@ import numpy as np
 from hit_finding.curves import hits_to_curves
 from hit_finding.instrument import Instrument
 from pad_hits.hits import Hit, read_hits
-from shared.frames import frame_times, frames_between
+from shared.frames import display_image, frame_times, frames_between
 
 EXAMPLE_S = 2
 PART_S = 10
@@ -35,16 +35,17 @@ class Recording:
         first, last = self.shown[start] - 1e-6, self.shown[stop - 1] + 1e-6
         # The cluster allows few threads, and more don't make these small videos any faster.
         frames = frames_between(self.video, first, last, threads=1)
-        images = (image[:, :, 0] for _, image in frames)
+        # Skipping frames copies a slower camera with the same exposure time.
+        kept = frames if self.average else islice(frames, 0, None, self.step)
+        images = np.stack([display_image(frame)[:, :, 0] for frame in kept])
         if not self.average:
-            # Skipping frames copies a slower camera with the same exposure time.
-            return np.stack(list(islice(images, 0, None, self.step)))
-        images = np.stack(list(images))
+            return images
         # Averaging copies a longer exposure, in which a camera adds up the light.
-        starts = np.arange(0, len(images), self.step)
-        light = np.add.reduceat(LIGHT[images], starts)
-        counts = np.diff(starts, append=len(images))[:, None, None]
-        return ((light / counts) ** (1 / 2.2)).round().astype(np.uint8)
+        averages = []
+        for i in range(0, len(images), self.step):
+            light = LIGHT[images[i : i + self.step]].mean(axis=0)
+            averages.append((light ** (1 / 2.2)).round().astype(np.uint8))
+        return np.stack(averages)
 
 
 def load_recordings(

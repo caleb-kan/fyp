@@ -164,7 +164,9 @@ class PianoVamTest(unittest.TestCase):
 
         with (
             patch.object(
-                pianovam, "frames_between", lambda *_, **__: ((0, looks[:1]) for _ in "ab")
+                pianovam,
+                "frames_between",
+                lambda *_, **__: [av.VideoFrame.from_ndarray(looks[0], "gray")] * 2,
             ),
             self.assertRaisesRegex(ValueError, "aren't about 17 seconds apart"),
         ):

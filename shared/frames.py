@@ -104,8 +104,8 @@ def decode(video: Path) -> Iterator[tuple[av.VideoFrame, np.ndarray]]:
 
 def frames_between(
     video: Path, start: float, stop: float, threads: int = 0
-) -> Iterator[tuple[float, np.ndarray]]:
-    """Yield the time in seconds and image of each frame in part of a video.
+) -> Iterator[av.VideoFrame]:
+    """Yield the frames in part of a video, which goes from start to stop in seconds.
 
     With 0 threads, FFmpeg chooses how many to use.
     """
@@ -117,7 +117,7 @@ def frames_between(
             if frame.time >= stop:
                 return
             if frame.time >= start:
-                yield frame.time, display_image(frame)
+                yield frame
 
 
 def frame_times(video: Path) -> list[float]:

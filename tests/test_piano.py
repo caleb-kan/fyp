@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from hand_tracking.piano import check_piano, prepare_piano
 from hit_finding import pianovam
-from shared.frames import frames_between
+from shared.frames import display_image, frames_between
 from shared.runs import checksum
 
 HEADER = "onset\tkey_offset\tframe_offset\tnote\tvelocity\thand\tfinger\n"
@@ -79,7 +79,7 @@ class PianoTest(unittest.TestCase):
     def test_keeps_the_frame_where_each_note_starts(self):
         onsets = [onset for notes in self.notes.values() for onset, *_ in notes]
         self.assertEqual(prepare_piano(), len(onsets))
-        frames = [int(image[0, 0, 0]) for _, image in frames_between(self.video, 0, 99)]
+        frames = [int(display_image(f)[0, 0, 0]) for f in frames_between(self.video, 0, 99)]
         # The first two notes are 5 ms apart, so they share a frame.
         self.assertEqual(len(frames), len(onsets) - 1)
         for onset, value in zip(onsets[1:], frames, strict=True):

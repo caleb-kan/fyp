@@ -16,7 +16,7 @@ from hit_finding.instrument import SPLITS, Instrument
 from hit_finding.keyboard import HEIGHT, KEYS, KEYS_HEIGHT, WIDTH, key_center
 from pad_hits.hits import Hit, write_hits
 from shared import LOCAL
-from shared.frames import frame_times, frames_between
+from shared.frames import display_image, frame_times, frames_between
 
 FOLDER = LOCAL / "pianovam"
 URL = (
@@ -62,8 +62,8 @@ def camera_times(video: Path) -> np.ndarray:
     images fall a whole frame behind, and then slowly catch up. Many repeat while that happens.
     """
     changes, last = [], None
-    for _, image in frames_between(video, 0, math.inf, threads=1):
-        image = image[:, :, 0].astype(np.int16)
+    for frame in frames_between(video, 0, math.inf, threads=1):
+        image = display_image(frame)[:, :, 0].astype(np.int16)
         if last is not None:
             changes.append((np.abs(image - last) > 6).mean())
         last = image
