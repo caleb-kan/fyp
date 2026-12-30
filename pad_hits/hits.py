@@ -7,6 +7,7 @@ SYNC_HITS = 5  # Slow hits at the start and again at the end of every take.
 CHECK_HITS = 5  # Hits from the playing, which test the sync without setting it.
 MIN_GAP_S = 0.3
 MIN_UNEVENNESS_S = 0.1
+CHORD_S = 0.03
 
 
 class Hit(NamedTuple):
@@ -32,6 +33,15 @@ def write_hits(path: Path, hits: list[Hit]) -> None:
         writer = csv.writer(file)
         writer.writerow(Hit._fields)
         writer.writerows((f"{hit.time_s:.6f}", hit.pad, hit.velocity) for hit in hits)
+
+
+def strike_times(times: list[float]) -> list[float]:
+    """Return when each strike starts, counting notes played together as one strike."""
+    strikes = []
+    for time in times:
+        if not strikes or time - strikes[-1] > CHORD_S:
+            strikes.append(time)
+    return strikes
 
 
 def split_take(hits: list[Hit]) -> tuple[list[Hit], list[Hit]]:

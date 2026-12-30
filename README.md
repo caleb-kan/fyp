@@ -26,7 +26,7 @@ each hit, the frame rate or the type of camera?
 |---|---|
 | `pad_hits/` | Records finger pads over MIDI, matches them to the video and scores predicted hits |
 | `hand_tracking/` | Tracks hands with [WiLoR](https://rolpotamias.github.io/WiLoR/), a 3D hand model, and checks its fingertips on piano notes labeled by hand |
-| `hit_finding/` | Finds piano notes in video with a small network trained on [PianoVAM](https://arxiv.org/abs/2509.08800), a public set of piano videos with MIDI |
+| `hit_finding/` | Finds piano notes in video with a small network trained on [PianoVAM](https://arxiv.org/abs/2509.08800), a public set of piano videos with MIDI, and compares its timing on soft, fast and quickly repeated notes |
 | `gpu/` | Runs WiLoR and the training on a GPU cluster |
 
 Finding hits on finger pads is the next step.
