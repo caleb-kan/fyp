@@ -27,14 +27,16 @@ def main() -> None:
     find.add_argument("output", type=Path, help="New run directory in local/runs/")
     find.add_argument("--pads", action="store_true", help="Use the pads and not the piano")
     find.add_argument("--fps", type=int, help="Frames per second to keep, all by default")
-    find.add_argument(
+    # The motion detector would find hits too early in averaged frames.
+    how = find.add_mutually_exclusive_group()
+    how.add_argument(
         "--average", action="store_true", help="Average frames in place of skipping them"
+    )
+    how.add_argument(
+        "--motion", action="store_true", help="Look only at motion, without training"
     )
     find.add_argument("--steps", type=int, default=8000, help="Training steps")
     find.add_argument("--seed", type=int, default=0, help="Change it to repeat the training")
-    find.add_argument(
-        "--motion", action="store_true", help="Look only at motion, without training"
-    )
     score = commands.add_parser("score", help="Compare the hits found with the MIDI")
     score.add_argument("runs", type=Path, nargs="+", help="Run directories in local/runs/")
     effects = commands.add_parser("effects", help="Compare soft, fast and repeated hits")

@@ -61,6 +61,6 @@ class MotionDetector(nn.Module):
         change = images.float().diff(dim=1).abs() / 255
         motion = nn.functional.avg_pool2d(change, STRIDE + 1, STRIDE, STRIDE // 2).flatten(2)
         curves = (motion @ self.weights).transpose(1, 2).repeat_interleave(self.hold, 2)
-        # Each change happened between its two images, and not after the second one.
-        curves = nn.functional.pad(curves, (1, self.hold - 1))
+        # Move each change half a time step later, to the middle between its two images.
+        curves = nn.functional.avg_pool1d(nn.functional.pad(curves, (1, self.hold)), 2, 1)
         return torch.stack([curves.logit(eps=1e-6), torch.zeros_like(curves)], 1)
