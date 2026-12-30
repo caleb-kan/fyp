@@ -31,7 +31,7 @@ def predict_curves(
     model.eval()
     answers = []
     for frames, inside in DataLoader(Parts(recording, seconds), None, num_workers=WORKERS):
-        answer = model(frames[None].cuda())[0].float().sigmoid()
+        answer = model(frames[None].cuda())[0].sigmoid()
         answers.append(answer[:, :, inside].cpu().numpy())
     curves, velocities = np.concatenate(answers, 2)
     return recording.times[: curves.shape[1]], curves, velocities
@@ -64,9 +64,7 @@ def train(recordings: list[Recording], steps: int, seed: int) -> HitNetwork:
         total = 0.0
         loader = DataLoader(examples, BATCH, num_workers=WORKERS, pin_memory=True)
         for step, (frames, curves, velocities) in enumerate(loader, 1):
-            with torch.autocast("cuda", torch.float16):
-                answers = network(frames.cuda())
-            loss = _loss(answers.float(), curves.cuda(), velocities.cuda())
+            loss = _loss(network(frames.cuda()), curves.cuda(), velocities.cuda())
             optimizer.zero_grad()
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)

@@ -36,16 +36,19 @@ class HitNetwork(nn.Module):
         self.answer = nn.Linear(2 * features, 2)
         self.register_buffer("weights", torch.from_numpy(instrument.weights(STRIDE)))
 
+    @torch.autocast("cuda", torch.float16)
     def forward(self, images: torch.Tensor) -> torch.Tensor:
         """Take gray images as (batch, count, height, width), return (batch, 2, keys, time)."""
         batch, count = images.shape[:2]
-        images = images.float() / 255 - 0.5
+        images = images.half()
         change = images.diff(dim=1)
         still = torch.zeros_like(images[:, :1])
-        views = [images, torch.cat([still, change], 1), torch.cat([change, still], 1)]
-        seen = self.look(torch.stack(views, 2).flatten(0, 1)).flatten(2) @ self.weights
+        views = [images - 127.5, torch.cat([still, change], 1), torch.cat([change, still], 1)]
+        # GPUs are faster when the three views of a pixel are next to each other in memory.
+        views = torch.stack(views, 4).flatten(0, 1).permute(0, 3, 1, 2) / 255
+        seen = self.look(views).flatten(2) @ self.weights
         keys = seen.unflatten(0, (batch, count)).permute(0, 3, 1, 2).flatten(0, 1)
-        answers = self.answer(self.follow(keys.repeat_interleave(self.hold, 1))[0])
+        answers = self.answer(self.follow(keys.repeat_interleave(self.hold, 1))[0]).float()
         return answers.unflatten(0, (batch, -1)).permute(0, 3, 1, 2)
 
 
