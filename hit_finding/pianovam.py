@@ -126,11 +126,12 @@ def _prepare(recording: dict) -> None:
         # FFmpeg would otherwise start hundreds of threads on a large cluster machine.
         threads = ["-threads", "8", "-filter_threads", "1"]
         command = ["ffmpeg", "-v", "error", *threads, "-i", source, *crop, *encode]
-        subprocess.run([*command, "-threads", "8", take / "keys.mp4"], check=True)
-        before, after = frame_times(source), frame_times(take / "keys.mp4")
+        video = take / "keys.mp4"
+        subprocess.run([*command, "-threads", "8", video], check=True)
+        before, after = frame_times(source), frame_times(video)
         if len(before) != len(after) or np.abs(np.subtract(before, after)).max() > 0.001:
             raise ValueError(f"The frame times of {name} changed when it was cropped")
-        np.save(take / "times.npy", camera_times(take / "keys.mp4"))
+        np.save(take / "times.npy", camera_times(video))
         take.replace(output)
     print(f"Prepared {name}", flush=True)
 
