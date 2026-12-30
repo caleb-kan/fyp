@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 
 from pad_hits.hits import CHECK_HITS, Hit, read_hits, split_take, write_hits
-from shared.frames import frame_times, frames_between
+from shared.frames import display_image, frame_times, frames_between
 from shared.runs import local_path, video_run
 from shared.window import ask, click, open_window
 
@@ -37,9 +37,10 @@ class Sync:
 def _choose_crop(video: Path, first_hit: float) -> Crop:
     """Ask where the sync pad is and return the area around it."""
     with closing(frames_between(video, first_hit, math.inf)) as frames:
-        _, image = next(frames, (None, None))
-    if image is None:
+        frame = next(frames, None)
+    if frame is None:
         raise ValueError(f"The video ends before {first_hit} seconds. Check --first-hit")
+    image = display_image(frame)
     height, width = image.shape[:2]
     center = click(image, "Click the pad you used for the slow hits")
     side = min(height, width) // 3
@@ -54,8 +55,8 @@ def _find_touch(
     # Vary where each window starts, so the expected frame doesn't give itself away.
     start = expected - width * rng.uniform(0.5, 1)
     frames = [
-        (time, image[crop].copy())
-        for time, image in frames_between(video, start, expected + width)
+        (frame.time, display_image(frame)[crop].copy())
+        for frame in frames_between(video, start, expected + width)
     ]
     title += ". D/A = next/previous, S/W = 10 frames, Space = first touch, U = unclear"
     index = 0

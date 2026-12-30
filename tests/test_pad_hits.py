@@ -15,7 +15,7 @@ from pad_hits.__main__ import main
 from pad_hits.hits import Hit, read_hits, split_take, write_hits
 from pad_hits.record import count_doubles, record_hits
 from pad_hits.sync import sync_take
-from shared.frames import decode, frame_times, frames_between
+from shared.frames import decode, display_image, frame_times, frames_between
 
 FPS = 120
 
@@ -303,9 +303,9 @@ class SyncTest(RunsTest):
         for start, stop in ((-1, 0.2), (2.77, 3.21), (8.2, 99)):
             expected = [item for item in everything if start <= item[0] < stop]
             found = list(frames_between(trimmed, start, stop))
-            self.assertEqual([time for time, _ in found], [time for time, _ in expected])
-            for (_, image), (_, other) in zip(found, expected, strict=True):
-                np.testing.assert_array_equal(image, other)
+            self.assertEqual([frame.time for frame in found], [time for time, _ in expected])
+            for frame, (_, image) in zip(found, expected, strict=True):
+                np.testing.assert_array_equal(display_image(frame), image)
 
 
 class CommandTest(RunsTest):

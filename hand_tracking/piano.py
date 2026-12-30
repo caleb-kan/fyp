@@ -26,7 +26,7 @@ from hit_finding.keyboard import KEYS_HEIGHT, WHITE_WIDTH, WIDTH, key_center
 from hit_finding.pianovam import FOLDER, FPS, download, keyboard_corners, metadata
 from pad_hits.hits import strike_times
 from shared import LOCAL
-from shared.frames import frames_between
+from shared.frames import display_image, frames_between
 from shared.runs import checksum, local_path, saved_checksum
 
 # Three are from September 2024, when the videos show every image twice. That can show a hand one
@@ -60,14 +60,14 @@ def _labeled_frames(name: str, folder: Path) -> Iterator[tuple[np.ndarray, list[
     end = max(float(label["onset"]) for label in labels) + 1
     video = download(f"Video/{name}.mp4", folder)
     waiting = sorted(labels, key=lambda label: float(label["onset"]))
-    for time, image in frames_between(video, 0, end):
+    for frame in frames_between(video, 0, end):
         rows = []
-        while waiting and float(waiting[0]["onset"]) < time + 0.5 / FPS:
+        while waiting and float(waiting[0]["onset"]) < frame.time + 0.5 / FPS:
             label = waiting.pop(0)
             side = SIDES[label["hand"]]
             rows.append([name, label["onset"], label["note"], side, label["finger"]])
         if rows:
-            yield image, rows
+            yield display_image(frame), rows
     if waiting:
         raise ValueError(f"The video of {name} ends before its last labeled note")
 
