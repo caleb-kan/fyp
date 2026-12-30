@@ -110,6 +110,9 @@ def print_effects(runs: list[Path]) -> None:
     tables = {name: measure_effects(run) for name, run in recordings.items()}
     for other in others:
         tables[f"{first} minus {other}"] = measure_effects(recordings[first], recordings[other])
+    notes = np.concatenate([describe_notes(hits) for hits, _ in recordings[first].values()])
+    too_soon = np.isnan(notes[:, 2]).sum()
+    print(f"Left out {too_soon} of {len(notes)} notes, because they repeat a key too soon")
     print("Differences between notes of the same recording, with their 95% ranges")
     print("run", "outcome", *EFFECTS, sep=" | ")
     for name, table in tables.items():
