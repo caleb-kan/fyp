@@ -27,6 +27,7 @@ from hand_tracking.video.frames import frames_between
 from hand_tracking.video.overlay import FINGERTIPS
 from hit_finding.keyboard import KEYS_HEIGHT, WHITE_WIDTH, WIDTH, key_center
 from hit_finding.pianovam import FOLDER, FPS, download, keyboard_corners, metadata
+from pad_hits.hits import strike_times
 
 # Three are from September 2024, when the videos show every image twice. That can show a hand one
 # frame late, which matters less for where a finger is than for when it lands.
@@ -43,7 +44,6 @@ LABELED = (
     "2024-09-04_19-52-57",
     "2024-09-05_13-25-10",
 )
-CHORD_S = 0.03  # Notes this close to the first one count as the same strike, as in a chord.
 SIDES = {"L": "left", "R": "right"}
 VIDEO = LOCAL / "inputs" / "piano-fingers.mp4"
 
@@ -111,10 +111,7 @@ def _read_fingertips(run: Path) -> dict[tuple[str, str, int], tuple[float, float
 
 
 def _strikes_per_s(onsets: list[float]) -> float:
-    strikes = onsets[:1]
-    for onset in onsets:
-        if onset - strikes[-1] > CHORD_S:
-            strikes.append(onset)
+    strikes = strike_times(onsets)
     return (len(strikes) - 1) / (strikes[-1] - strikes[0])
 
 

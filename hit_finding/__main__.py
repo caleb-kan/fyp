@@ -4,6 +4,7 @@ from pathlib import Path
 
 import av
 
+from hit_finding.effects import print_effects
 from hit_finding.pianovam import prepare
 from hit_finding.score import print_scores
 
@@ -22,6 +23,8 @@ def main() -> None:
     find.add_argument("--seed", type=int, default=0, help="Change it to repeat the training")
     score = commands.add_parser("score", help="Compare the notes found with the MIDI")
     score.add_argument("runs", type=Path, nargs="+", help="Run directories in local/runs/")
+    effects = commands.add_parser("effects", help="Compare soft, fast and repeated notes")
+    effects.add_argument("runs", type=Path, nargs="+", help="Run directories in local/runs/")
 
     args = parser.parse_args()
     try:
@@ -29,6 +32,8 @@ def main() -> None:
             prepare()
         elif args.command == "score":
             print_scores(args.runs)
+        elif args.command == "effects":
+            print_effects(args.runs)
         else:
             # This needs PyTorch, which is only in the GPU environment.
             from hit_finding.train import find_hits
