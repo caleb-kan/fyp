@@ -16,7 +16,7 @@ from hand_tracking.video.frames import decode, frame_times, frames_between
 from pad_hits.__main__ import main
 from pad_hits.hits import Hit, read_hits, split_take, write_hits
 from pad_hits.record import count_doubles, record_hits
-from pad_hits.score import score_take
+from pad_hits.score import match_hits, score_take
 from pad_hits.sync import sync_take
 
 FPS = 120
@@ -357,6 +357,10 @@ class ScoreTest(RunsTest):
     def test_does_not_miss_a_hit_to_get_a_closer_pair(self):
         result = self.score([Hit(10, 36), Hit(10.04, 36)], [Hit(10.03, 36), Hit(10.08, 36)])
         self.assertEqual(result["missed"], 0)
+
+    def test_a_gap_of_exactly_the_tolerance_counts(self):
+        played, predicted = [Hit(373.525, 36)], [Hit(373.535, 36)]
+        self.assertEqual(len(match_hits(played, predicted, 0.01)), 1)
 
     def test_chance_rises_with_playing_speed(self):
         # Hits 145 ms apart, about 6.9 per second. A 50 ms window covers 100 of every 145 ms.
