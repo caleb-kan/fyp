@@ -199,6 +199,22 @@ class PianoVamTest(unittest.TestCase):
         self.assertEqual(hit.pad, 60)
         self.assertAlmostEqual(hit.time_s, 0.5 + recording.offset, delta=0.001)
 
+    def test_reads_single_frames_that_are_close_together(self):
+        self.prepare()
+        (recording,) = load_recordings(PIANO, "train", 60)
+        video = recording.video.with_name("uneven.mp4")
+        # Every other frame is only 0.05 ms after the one before it.
+        late = "settb=1/90000,setpts='PTS+mod(N,2)*(0.00005-1/60)/TB'"
+        command = ["ffmpeg", "-v", "error", "-i", recording.video, "-vf", late, "-qp", "0"]
+        command += ["-fps_mode", "passthrough", "-enc_time_base", "1:90000", video]
+        subprocess.run(command, check=True)
+        whole = recording.frames(0, 20)
+        recording.video, recording.shown = video, np.array(frame_times(video))
+        for number in range(20):
+            np.testing.assert_allclose(
+                recording.frames(number, number + 1), whole[[number]], atol=2
+            )
+
     def test_rejects_other_frame_rates(self):
         for fps in (25, 0, -60):
             with self.subTest(fps=fps), self.assertRaisesRegex(ValueError, "divides 60"):

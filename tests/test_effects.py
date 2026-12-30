@@ -78,6 +78,8 @@ class EffectsTest(unittest.TestCase):
         expected = measure_effects(run)[late, :, 0]
         found = measure_effects(run | {"missed": (run["easy"][0], [])})[late, :, 0]
         np.testing.assert_allclose(found, expected)
+        with self.assertRaisesRegex(ValueError, "too few"):
+            measure_effects({"missed": (run["easy"][0], [])})
 
     def test_leaves_out_repeats_that_come_too_soon(self):
         played, predicted = self.play(louder_ms=3)["easy"]
