@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import numpy as np
@@ -14,7 +15,7 @@ from pad_hits.hits import write_hits
 from shared.runs import new_run
 
 BATCH = 8
-WORKERS = 4
+WORKERS = len(os.sched_getaffinity(0))  # One for each CPU of the job.
 LEARNING_RATE = 2e-3
 VELOCITY_WEIGHT = 0.05
 # Between rounds, measure the offset of every training recording again.

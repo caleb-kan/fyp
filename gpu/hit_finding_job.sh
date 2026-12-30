@@ -1,9 +1,11 @@
 #!/bin/sh
 # Slurm job for one hit_finding command. Submit it from the root of the project on the cluster:
 # sbatch gpu/hit_finding_job.sh find local/runs/piano-60 --fps 60
+# Training on pads at 240 fps needs more memory than a T4 has, so it asks for an A40.
 #SBATCH --job-name=hits
+#SBATCH --partition=a40
 #SBATCH --gres=gpu:1
-#SBATCH --cpus-per-task=6
+#SBATCH --cpus-per-task=12
 #SBATCH --mem=24G
 #SBATCH --time=08:00:00
 #SBATCH --output=local/runs/hits-%j.log
