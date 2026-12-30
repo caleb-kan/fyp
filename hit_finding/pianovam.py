@@ -14,7 +14,8 @@ import numpy as np
 
 from hand_tracking import LOCAL
 from hand_tracking.video.frames import frame_times, frames_between
-from hit_finding.keyboard import HEIGHT, KEYS_HEIGHT, WIDTH
+from hit_finding.instrument import SPLITS, Instrument
+from hit_finding.keyboard import HEIGHT, KEYS, KEYS_HEIGHT, WIDTH, key_center
 from pad_hits.hits import Hit, write_hits
 
 FOLDER = LOCAL / "pianovam"
@@ -22,8 +23,6 @@ URL = (
     "https://huggingface.co/datasets/PianoVAM/PianoVAM_v1/resolve/"
     "bf69587774aa67d034664eed8f27fde33d7943ac"
 )
-# The other splits include recordings whose video and MIDI the authors had to realign.
-SPLITS = ("train", "valid", "test")
 LEFT_OUT = (
     "2024-09",  # These videos show every image twice, so they only have 30 per second.
     "2024-03-18_04-15-06",  # After 20 minutes, the video suddenly falls 65 ms further behind.
@@ -113,6 +112,16 @@ def recording_folders(split: str) -> list[Path]:
     return [_folder(recording) for recording in _recordings(split)]
 
 
+PIANO = Instrument(
+    {key: key_center(key) for key in KEYS},
+    WIDTH,
+    HEIGHT,
+    fps=FPS,
+    synced=False,
+    folders=recording_folders,
+)
+
+
 def _prepare(recording: dict) -> None:
     name = recording["record_time"]
     output = _folder(recording)
@@ -144,6 +153,7 @@ def prepare() -> None:
     """Download each recording once and keep only its keyboard and notes."""
     FOLDER.mkdir(mode=0o700, parents=True, exist_ok=True)
     download("metadata.json", FOLDER)
+    # The other splits include recordings whose video and MIDI the authors had to realign.
     for split in SPLITS:
         for recording in _recordings(split):
             _prepare(recording)

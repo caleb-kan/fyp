@@ -1,7 +1,7 @@
 import torch
 from torch import nn
 
-from hit_finding.keyboard import KEYS, key_weights
+from hit_finding.instrument import Instrument
 
 STRIDE = 8  # Pixels between neighboring cells of the last feature map.
 
@@ -15,14 +15,14 @@ def _layer(channels: int, output: int, size: int = 3, stride: int = 1) -> nn.Seq
 
 
 class HitNetwork(nn.Module):
-    """Predict the hit curve and velocity of every key from a video of the keyboard.
+    """Predict the hit curve and velocity of every key from a video of the keys.
 
     Convolutions look at each image and how it differs from the ones beside it. What they see
     is held until the next image, so every frame rate has the same time steps. A recurrent
     network then follows each key through time. All keys share the same weights.
     """
 
-    def __init__(self, hold: int, features: int = 64) -> None:
+    def __init__(self, instrument: Instrument, hold: int, features: int = 64) -> None:
         super().__init__()
         self.hold = hold
         self.look = nn.Sequential(
@@ -34,7 +34,7 @@ class HitNetwork(nn.Module):
         )
         self.follow = nn.GRU(features, features, batch_first=True, bidirectional=True)
         self.answer = nn.Linear(2 * features, 2)
-        self.register_buffer("weights", torch.from_numpy(key_weights(STRIDE)))
+        self.register_buffer("weights", torch.from_numpy(instrument.weights(STRIDE)))
 
     def forward(self, images: torch.Tensor) -> torch.Tensor:
         """Take gray images as (batch, count, height, width), return (batch, 2, keys, time)."""
@@ -46,4 +46,21 @@ class HitNetwork(nn.Module):
         seen = self.look(torch.stack(views, 2).flatten(0, 1)).flatten(2) @ self.weights
         keys = seen.unflatten(0, (batch, count)).permute(0, 3, 1, 2).flatten(0, 1)
         answers = self.answer(self.follow(keys.repeat_interleave(self.hold, 1))[0])
-        return answers.unflatten(0, (batch, len(KEYS))).permute(0, 3, 1, 2)
+        return answers.unflatten(0, (batch, -1)).permute(0, 3, 1, 2)
+
+
+class MotionDetector(nn.Module):
+    """A baseline without training. A key's curve is how much the picture changes there."""
+
+    def __init__(self, instrument: Instrument, hold: int) -> None:
+        super().__init__()
+        self.hold = hold
+        self.register_buffer("weights", torch.from_numpy(instrument.weights(STRIDE)))
+
+    def forward(self, images: torch.Tensor) -> torch.Tensor:
+        change = images.float().diff(dim=1).abs() / 255
+        motion = nn.functional.avg_pool2d(change, STRIDE + 1, STRIDE, STRIDE // 2).flatten(2)
+        curves = (motion @ self.weights).transpose(1, 2).repeat_interleave(self.hold, 2)
+        # Each change happened between its two images, and not after the second one.
+        curves = nn.functional.pad(curves, (1, self.hold - 1))
+        return torch.stack([curves.logit(eps=1e-6), torch.zeros_like(curves)], 1)

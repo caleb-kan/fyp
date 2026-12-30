@@ -68,5 +68,13 @@ def split_take(hits: list[Hit]) -> tuple[list[Hit], list[Hit]]:
     return slow, played
 
 
+def split_playing(hits: list[Hit]) -> tuple[float, float, list[Hit]]:
+    """Return when the playing starts and stops, and its hits without the slow ones."""
+    times = [hit.time_s for hit in hits]
+    start = (times[SYNC_HITS - 1] + times[SYNC_HITS]) / 2
+    stop = (times[-SYNC_HITS - 1] + times[-SYNC_HITS]) / 2
+    return start, stop, hits[SYNC_HITS:-SYNC_HITS]
+
+
 def _is_uneven(gaps: list[float]) -> bool:
     return max(gaps) - min(gaps) >= MIN_UNEVENNESS_S

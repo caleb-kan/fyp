@@ -12,11 +12,11 @@ import numpy as np
 
 from hand_tracking.runs import local_path, video_run
 from hand_tracking.video.frames import frame_times, frames_between
-from hand_tracking.video.window import ask, open_window
+from hand_tracking.video.window import ask, click, open_window
 from pad_hits.hits import CHECK_HITS, Hit, read_hits, split_take, write_hits
 
-MAX_ERROR_S = 0.01
-VIEW_WIDTH = 1200
+MAX_ERROR_S = 0.01  # For each slow hit.
+MAX_MEDIAN_S = 0.005  # For the hits from the playing, about one frame at 240 per second.
 CROP_VIEW = 800
 STEPS = {"a": -1, "d": 1, "w": -10, "s": 10}
 SAVE, UNCLEAR = " u"
@@ -41,9 +41,7 @@ def _choose_crop(video: Path, first_hit: float) -> Crop:
     if image is None:
         raise ValueError(f"The video ends before {first_hit} seconds. Check --first-hit")
     height, width = image.shape[:2]
-    scale = VIEW_WIDTH / width
-    view = cv2.resize(image, None, fx=scale, fy=scale)
-    center = np.array(ask(view, "Click the pad you used for the slow hits", "")) / scale
+    center = click(image, "Click the pad you used for the slow hits")
     side = min(height, width) // 3
     left, top = np.clip(center - side / 2, 0, (width - side, height - side)).astype(int)
     return slice(top, top + side), slice(left, left + side)
@@ -141,7 +139,7 @@ def sync_take(video: Path, recording: Path, output: Path, first_hit: float) -> S
                 if touch is not None:
                     checks.append((hit, touch))
         errors = [abs(error) for error in _errors(line, checks)]
-        if len(errors) < 3 or median(errors) > MAX_ERROR_S:
+        if len(errors) < 3 or median(errors) > MAX_MEDIAN_S:
             raise ValueError(
                 "The slow hits line up but the playing doesn't, so the sync may be wrong. "
                 "Check --first-hit, and mark at least 3 clear touches in the playing"

@@ -5,6 +5,7 @@ import cv2
 import numpy as np
 
 NAME = "Video"
+WIDTH, HEIGHT = 1200, 800
 QUIT = "q"
 
 Point = tuple[float, float]
@@ -27,11 +28,11 @@ def _is_open() -> bool:
 
 
 def ask(view: np.ndarray, title: str, keys: str) -> Point | str:
-    """Show an image until the user clicks it or presses one of the keys."""
+    """Show an image until the user presses one of the keys, or clicks it if there are none."""
     clicks = []
 
     def on_mouse(event: int, x: int, y: int, *_: object) -> None:
-        if event == cv2.EVENT_LBUTTONDOWN:
+        if event == cv2.EVENT_LBUTTONDOWN and not keys:
             clicks.append((x + 0.5, y + 0.5))
 
     cv2.setMouseCallback(NAME, on_mouse)
@@ -44,3 +45,10 @@ def ask(view: np.ndarray, title: str, keys: str) -> Point | str:
         if key in keys:
             return key
     return clicks[0]
+
+
+def click(image: np.ndarray, title: str) -> np.ndarray:
+    """Return where the user clicks, in pixels of the original image."""
+    scale = min(WIDTH / image.shape[1], HEIGHT / image.shape[0])
+    view = cv2.resize(image, None, fx=scale, fy=scale)
+    return np.array(ask(view, title, "")) / scale
