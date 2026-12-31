@@ -6,6 +6,7 @@ from pathlib import Path
 import av
 import cv2
 
+from hand_tracking.piano import VIDEO, check_piano, prepare_piano
 from hand_tracking.track import track_video
 
 
@@ -23,15 +24,10 @@ def main() -> None:
     check.add_argument("run", type=Path, help="Tracked video of the labeled piano notes")
 
     args = parser.parse_args()
-    # The cluster only gets the code for tracking, so import the rest where it's needed.
     try:
         if args.command == "prepare":
-            from hand_tracking.piano import VIDEO, prepare_piano
-
             print(f"Saved {prepare_piano()} notes in {VIDEO}")
         elif args.command == "check":
-            from hand_tracking.piano import check_piano
-
             summary = check_piano(args.run)
             print(*summary[0], sep=" | ")
             for row in summary:
