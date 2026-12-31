@@ -32,7 +32,7 @@ def count_doubles(hits: list[Hit]) -> int:
     return doubles
 
 
-def record_hits(output: Path, device: str = "") -> list[Hit]:
+def record_hits(output: Path, device: str) -> list[Hit]:
     """Record every pad hit until Ctrl+C, with times in seconds from the first hit."""
     hits = []
     stops = []

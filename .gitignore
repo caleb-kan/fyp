@@ -16,13 +16,7 @@ runs/
 *.[aA][eE][dD][aA][tT]*
 *.h5
 *.hdf5
-frames.csv
-landmarks.csv
-labels.csv
-errors.csv
-hits.csv
-sync.csv
-summary.csv
+*.csv
 *.npy
 *.npz
 *.[mM][iI][dD]

@@ -40,8 +40,8 @@ def new_run(output: Path) -> Iterator[Path]:
             raise
 
 
-def checksum(video: Path) -> str:
-    with video.open("rb") as file:
+def checksum(path: Path) -> str:
+    with path.open("rb") as file:
         return hashlib.file_digest(file, "sha256").hexdigest()
 
 

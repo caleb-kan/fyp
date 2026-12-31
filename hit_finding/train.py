@@ -7,7 +7,7 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from hit_finding.curves import curves_to_hits, find_offset
-from hit_finding.instrument import SPLITS, Instrument
+from hit_finding.instrument import Instrument
 from hit_finding.network import HitNetwork, MotionDetector
 from hit_finding.recordings import Examples, Parts, Recording, load_recordings
 from hit_finding.score import match_hits
@@ -15,7 +15,7 @@ from pad_hits.hits import write_hits
 from shared.runs import new_run
 
 BATCH = 8
-WORKERS = len(os.sched_getaffinity(0))  # One for each CPU of the job.
+WORKERS = min(12, len(os.sched_getaffinity(0)))  # One for each CPU of the job, at most 12.
 LEARNING_RATE = 2e-3
 VELOCITY_WEIGHT = 0.05
 # Between rounds, measure the offset of every training recording again.
@@ -114,14 +114,14 @@ def find_hits(
     motion: bool,
 ) -> None:
     """Train, choose the threshold on the validation recordings and find the test hits."""
-    training, validation, test = (
-        load_recordings(instrument, split, fps, average) for split in SPLITS
+    validation, test = (
+        load_recordings(instrument, split, fps, average) for split in ("valid", "test")
     )
     with new_run(output) as tmp:
         if motion:
             model = MotionDetector(instrument, test[0].step).cuda()
         else:
-            model = train(training, steps, seed)
+            model = train(load_recordings(instrument, "train", fps, average), steps, seed)
         torch.save(model.state_dict(), tmp / "model.pt")
         # The picture changes little from one frame to the next, especially at 240 fps.
         lowest = 0.001 if motion else 0.01

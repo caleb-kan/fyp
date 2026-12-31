@@ -246,7 +246,7 @@ class ScoreTest(unittest.TestCase):
         ):
             with self.subTest(name):
                 played, predicted = (
-                    [Hit(*hit) for hit in side] for side in (played, predicted)
+                    [Hit(*hit, 64) for hit in side] for side in (played, predicted)
                 )
                 self.assertEqual(
                     match_hits(played, predicted, 0.05),

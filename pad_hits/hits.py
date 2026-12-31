@@ -13,17 +13,13 @@ CHORD_S = 0.03
 class Hit(NamedTuple):
     time_s: float
     pad: int
-    velocity: int | None = None
+    velocity: int
 
 
 def read_hits(path: Path) -> list[Hit]:
     with path.open(newline="") as file:
         return [
-            Hit(
-                float(row["time_s"]),
-                int(row["pad"]),
-                int(row["velocity"]) if row.get("velocity") else None,
-            )
+            Hit(float(row["time_s"]), int(row["pad"]), int(row["velocity"]))
             for row in csv.DictReader(file)
         ]
 
