@@ -21,7 +21,6 @@ import av
 import cv2
 import numpy as np
 
-from hand_tracking.overlay import FINGERTIPS
 from hit_finding.keyboard import KEYS_HEIGHT, WHITE_WIDTH, WIDTH, key_center
 from hit_finding.pianovam import FOLDER, FPS, download, keyboard_corners, metadata
 from pad_hits.hits import strike_times
@@ -45,6 +44,7 @@ LABELED = (
     "2024-09-05_13-25-10",
 )
 SIDES = {"L": "left", "R": "right"}
+FINGERTIPS = (4, 8, 12, 16, 20)  # Of the 21 joints in a hand, from the thumb.
 VIDEO = LOCAL / "inputs" / "piano-fingers.mp4"
 
 

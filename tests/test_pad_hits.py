@@ -15,7 +15,7 @@ from pad_hits.__main__ import main
 from pad_hits.hits import Hit, read_hits, split_take, write_hits
 from pad_hits.record import count_doubles, record_hits
 from pad_hits.sync import sync_take
-from shared.frames import decode, display_image, frame_times, frames_between
+from shared.frames import display_image, frame_times, frames_between
 
 FPS = 120
 
@@ -298,7 +298,7 @@ class SyncTest(RunsTest):
             ["ffmpeg", "-v", "error", "-ss", "0.7", "-i", video, "-c", "copy", trimmed],
             check=True,
         )
-        everything = [(float(f.pts * f.time_base), image) for f, image in decode(trimmed)]
+        everything = [(f.time, display_image(f)) for f in frames_between(trimmed, 0, 99)]
         self.assertEqual(frame_times(trimmed), [time for time, _ in everything])
         for start, stop in ((-1, 0.2), (2.77, 3.21), (8.2, 99)):
             expected = [item for item in everything if start <= item[0] < stop]

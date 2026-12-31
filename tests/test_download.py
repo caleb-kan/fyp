@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from hand_tracking.models.download import WILOR_REV, fetch, unpack_wilor
+from hand_tracking.download import WILOR_REV, fetch, unpack_wilor
 
 
 class DownloadTest(unittest.TestCase):
