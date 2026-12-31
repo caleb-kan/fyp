@@ -23,7 +23,9 @@ def main() -> None:
     add.add_argument("video", type=Path, help="Video in local/inputs/")
     add.add_argument("take", type=Path, help="Run directory from pad_hits sync")
     add.add_argument("split", choices=SPLITS, help="What to use the take for")
-    find = commands.add_parser("find", help="Train a network, then find the test hits")
+    find = commands.add_parser(
+        "find", help="Train and find the test hits (needs an NVIDIA GPU)"
+    )
     find.add_argument("output", type=Path, help="New run directory in local/runs/")
     find.add_argument("--pads", action="store_true", help="Use the pads and not the piano")
     find.add_argument("--fps", type=int, help="Frames per second to keep, all by default")

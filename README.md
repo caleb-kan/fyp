@@ -34,8 +34,8 @@ The next step is to record finger pads at 240 frames per second.
 
 ## Set up
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and FFmpeg,
-then run this from the root of the repository:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and FFmpeg 5.1
+or newer, then run this from the root of the repository:
 
 ```sh
 uv sync --locked
@@ -44,3 +44,16 @@ uv run python -m unittest
 
 Recordings, labels, model files and results stay in `local/`, which Git ignores.
 WiLoR, the MANO hand model it needs and PianoVAM have their own licenses.
+
+## Repeat the piano study
+
+This downloads the videos, trains a network at 60 frames per second and scores the
+hits it finds. `prepare` needs curl. `find` needs Git and an x86-64 Linux machine with
+an NVIDIA GPU, and `find --help` lists its other options.
+
+```sh
+uv run python -m hit_finding prepare
+uv run --project gpu --locked python -m hit_finding find local/runs/piano-60 --fps 60
+uv run python -m hit_finding score local/runs/piano-60
+uv run python -m hit_finding effects local/runs/piano-60
+```
