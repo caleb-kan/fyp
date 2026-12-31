@@ -66,14 +66,17 @@ class PadsTest(unittest.TestCase):
 
     def test_every_pad_lands_on_its_center(self):
         hits = [Hit(3 + 0.1 * number, pad, 64) for number, pad in enumerate(CENTERS)]
+        hits.append(Hit(4.64, 51, 64))  # A quick repeat of the last pad.
         self.film(hits)
         # An unfinished take from a closed terminal and a file from Finder don't count.
         shutil.copytree(self.take, pads.FOLDER / "tmp1" / "take")
         (pads.FOLDER / "train").mkdir()
         (pads.FOLDER / "train" / ".DS_Store").touch()
 
-        prepare_take(self.video, self.take, "train")
+        with patch("builtins.print") as say:
+            prepare_take(self.video, self.take, "train")
 
+        say.assert_called_once_with("Added 17 hits, 1 of them quick repeats")
         view, title, _ = self.ask.call_args.args
         self.assertIn("finger on 36", title)
         # The numbers on the pads are green, so only the light shows up in red.
@@ -90,11 +93,12 @@ class PadsTest(unittest.TestCase):
         (recording,) = load_recordings(PADS, "train", 240)
         self.assertEqual(recording.hits, hits)
         self.assertAlmostEqual(recording.times[0], 2.55, delta=1 / 240)
-        self.assertAlmostEqual(recording.times[-1], 5.45, delta=1 / 240)
+        self.assertAlmostEqual(recording.times[-1], 5.52, delta=1 / 240)
         frames = recording.frames(0, len(recording.times))
         for hit in hits:
             x, y = CENTERS[hit.pad]
-            light = frames[:, y, x] > 128
+            near = np.abs(recording.times - hit.time_s) < 0.08
+            light = near & (frames[:, y, x] > 128)
             first, last = recording.times[light][[0, -1]]
             self.assertAlmostEqual(first, hit.time_s, delta=1 / 240)
             self.assertAlmostEqual(last, hit.time_s + 0.05, delta=1 / 240)

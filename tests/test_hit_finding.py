@@ -13,7 +13,14 @@ from hit_finding.curves import curves_to_hits, find_offset, hits_to_curves
 from hit_finding.keyboard import KEYS, key_center
 from hit_finding.pianovam import PIANO
 from hit_finding.recordings import Examples, Parts, load_recordings
-from hit_finding.score import _score, match_hits, print_scores, read_runs, score_run
+from hit_finding.score import (
+    _score,
+    match_hits,
+    print_scores,
+    read_runs,
+    score_run,
+    shared_errors,
+)
 from pad_hits.hits import Hit, write_hits
 from shared.frames import frame_times
 
@@ -255,6 +262,24 @@ class ScoreTest(unittest.TestCase):
         self.assertAlmostEqual(row["chance_50ms"], 100 / 145, delta=0.06)
         self.assertAlmostEqual(row["chance_10ms"], 20 / 145, delta=0.03)
 
+    def test_compares_the_errors_on_hits_that_every_run_found(self):
+        played = [Hit(second, 60, 64) for second in range(1, 5)]
+
+        def find(*errors_ms):
+            return [
+                hit._replace(time_s=hit.time_s + error / 1000)
+                for hit, error in zip(played, errors_ms)
+                if error is not None
+            ]
+
+        # The slow run misses the hit that the fast one gets most wrong.
+        runs = {
+            "fast": {"a": (played, find(1, -3, 40, 2)), "b": (played, find(5))},
+            "slow": {"a": (played, find(6, -30, None, 7)), "b": (played, [])},
+        }
+        self.assertEqual(shared_errors(runs)[0], 3)
+        np.testing.assert_allclose(list(shared_errors(runs)[1].values()), [2, 7])
+
     def test_scores_each_recording_and_all_together(self):
         root = Path(self.enterContext(TemporaryDirectory())).resolve() / "local"
         self.enterContext(patch("shared.runs.LOCAL", root))
@@ -283,6 +308,8 @@ class ScoreTest(unittest.TestCase):
         }.items():
             found = [rows[name][f"f1_{ms}ms"] for ms in (10, 20, 50)]
             np.testing.assert_allclose(found, expected, err_msg=name)
+        found = [rows["all"][f"found_{ms}ms"] for ms in (5, 10, 20, 50)]
+        np.testing.assert_allclose(found, [2 / 6, 2 / 6, 4 / 6, 1])
         names = ("missed", "false", "false_in_pauses")
         self.assertEqual([rows["b"][name] for name in names], [0, 2, 1])
         self.assertEqual([rows["a"][name] for name in names], [0, 0, 0])

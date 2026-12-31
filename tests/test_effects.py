@@ -2,7 +2,12 @@ import unittest
 
 import numpy as np
 
-from hit_finding.effects import OUTCOMES, describe_notes, measure_effects
+from hit_finding.effects import (
+    OUTCOMES,
+    describe_notes,
+    measure_effects,
+    quick_repeats_found,
+)
 from pad_hits.hits import Hit
 
 
@@ -89,6 +94,16 @@ class EffectsTest(unittest.TestCase):
         found = measure_effects({"easy": (everything, sorted(predicted + early))})
         ten_ms = OUTCOMES.index("% found within 10 ms")
         np.testing.assert_allclose(missed[ten_ms], found[ten_ms])
+
+    def test_counts_the_quick_repeats_found(self):
+        # Three quick repeats. One is found 7 ms late, one 15 ms late and one not at all.
+        played = [Hit(time, 60, 64) for time in (1, 1.125, 2, 2.125, 3, 3.125)]
+        late = [0, 0.007, 0, 0.015, 0]
+        predicted = [hit._replace(time_s=hit.time_s + s) for hit, s in zip(played, late)]
+        # A slow note on its own, and a repeat that comes too soon to be a new press.
+        other = [Hit(1, 60, 64), Hit(1.05, 60, 64), Hit(5, 60, 64)]
+        found = quick_repeats_found({"a": (played, predicted), "b": (other, [])})
+        np.testing.assert_allclose(found, [0, 100 / 3, 200 / 3, 200 / 3])
 
     def test_needs_quick_repeats(self):
         played = [Hit(number / 2, 60, 40 + number % 7) for number in range(200)]

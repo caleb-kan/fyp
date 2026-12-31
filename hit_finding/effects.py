@@ -103,6 +103,15 @@ def measure_effects(run: Recordings, other: Recordings | None = None) -> np.ndar
     return np.array(results)
 
 
+def quick_repeats_found(run: Recordings) -> np.ndarray:
+    """Return the % of all quick repeats that were found within each of the TOLERANCES_MS."""
+    found = [
+        _judge_notes(*hits)[describe_notes(hits[0])[:, 2] == 1, : len(TOLERANCES_MS)]
+        for hits in run.values()
+    ]
+    return np.concatenate(found).mean(axis=0)
+
+
 def print_effects(runs: list[Path]) -> None:
     """Print the effects in each run, then how those of the first run differ from the others."""
     recordings = read_runs(runs)
@@ -113,6 +122,10 @@ def print_effects(runs: list[Path]) -> None:
     notes = np.concatenate([describe_notes(hits) for hits, _ in recordings[first].values()])
     too_soon = np.isnan(notes[:, 2]).sum()
     print(f"Left out {too_soon} of {len(notes)} notes, because they repeat a key too soon")
+    quick = (notes[:, 2] == 1).sum()
+    print(f"{quick} quick repeats, found within {', '.join(map(str, TOLERANCES_MS))} ms")
+    for name, run in recordings.items():
+        print(name, *(f"{found:.1f}%" for found in quick_repeats_found(run)), sep=" | ")
     print("Differences between notes of the same recording, with their 95% ranges")
     print("run", "outcome", *EFFECTS, sep=" | ")
     for name, table in tables.items():

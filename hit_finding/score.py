@@ -12,7 +12,7 @@ from scipy.optimize import linear_sum_assignment
 from pad_hits.hits import Hit, read_hits
 from shared.runs import local_path
 
-TOLERANCES_MS = (10, 20, 50)
+TOLERANCES_MS = (5, 10, 20, 50)
 SHUFFLES = 20
 PAUSE_S = 1
 NO_MATCH = 1e6
@@ -70,6 +70,7 @@ def _score(recordings: list[Sides]) -> dict[str, float]:
     row = {"played": played}
     for ms in TOLERANCES_MS:
         pairs = match(recordings, ms)
+        row[f"found_{ms}ms"] = len(pairs) / played
         row[f"f1_{ms}ms"] = 2 * len(pairs) / (played + found)
         chance = mean(len(match(shuffle, ms)) for shuffle in moved)
         row[f"chance_{ms}ms"] = 2 * chance / (played + found)
@@ -113,10 +114,35 @@ def score_run(recordings: Recordings) -> dict[str, dict[str, float]]:
     return rows | {"all": _score(list(recordings.values()))}
 
 
+def shared_errors(runs: dict[str, Recordings]) -> tuple[int, dict[str, float]]:
+    """Count the hits that every run found, and return the median error in ms on them.
+
+    A run that misses the hardest hits can look exact. This compares the same hits in every run.
+    """
+    errors = {
+        run: {
+            (name, hit): 1000 * abs(guess.time_s - hit.time_s)
+            for name, sides in recordings.items()
+            for hit, guess in match_hits(*sides, TOLERANCES_MS[-1] / 1000)
+        }
+        for run, recordings in runs.items()
+    }
+    shared = set.intersection(*map(set, errors.values()))
+    return len(shared), {
+        run: median([found[hit] for hit in shared] or [math.nan])
+        for run, found in errors.items()
+    }
+
+
 def print_scores(runs: list[Path]) -> None:
-    scores = {name: score_run(recordings) for name, recordings in read_runs(runs).items()}
+    recordings = read_runs(runs)
+    scores = {name: score_run(run) for name, run in recordings.items()}
     print("run", "recording", *scores[runs[0].name]["all"], sep=" | ")
     for run, rows in scores.items():
         for name, row in rows.items():
             values = (f"{v:.3f}" if isinstance(v, float) else v for v in row.values())
             print(run, name, *values, sep=" | ")
+    count, medians = shared_errors(recordings)
+    print(f"Median error in ms on the {count} hits that every run found")
+    for run, error in medians.items():
+        print(run, f"{error:.3f}", sep=" | ")
