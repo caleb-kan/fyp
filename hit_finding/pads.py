@@ -10,6 +10,7 @@ import av
 import cv2
 import numpy as np
 
+from hit_finding.effects import describe_notes
 from hit_finding.instrument import SPLITS, Instrument
 from pad_hits.hits import SYNC_HITS, Hit, read_hits, split_playing, write_hits
 from shared import LOCAL
@@ -116,3 +117,5 @@ def prepare_take(video: Path, take: Path, split: str) -> None:
             )
         np.save(folder / "times.npy", times)
         folder.replace(output)
+    quick = (describe_notes(played)[:, 2] == 1).sum()
+    print(f"Added {len(played)} hits, {quick} of them quick repeats")
