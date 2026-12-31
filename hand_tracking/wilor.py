@@ -30,8 +30,6 @@ def crop_to_image(joints: np.ndarray, crop: dict) -> np.ndarray:
 def _detect_crops(images, detector, cfg, dataset_type):
     import torch
 
-    if not images:
-        return
     results = detector(images, conf=0.3, verbose=False)
     boxes = [result.boxes.data for result in results]
     per_frame = torch.cat(boxes).cpu().split([len(box) for box in boxes])

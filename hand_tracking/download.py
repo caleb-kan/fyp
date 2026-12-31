@@ -1,10 +1,10 @@
-import hashlib
 import subprocess
 import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from shared import LOCAL
+from shared.runs import checksum
 
 WILOR_REV = "fcb911312a38fa8badd30d9656a167485d61b8f9"
 WILOR_WEIGHTS_URL = (
@@ -18,9 +18,8 @@ WILOR_CHECKSUMS = {
 
 
 def verify(path: Path, sha256: str) -> None:
-    with path.open("rb") as file:
-        if hashlib.file_digest(file, "sha256").hexdigest() != sha256:
-            raise ValueError(f"SHA-256 mismatch for {path}. Check the file before retrying.")
+    if checksum(path) != sha256:
+        raise ValueError(f"SHA-256 mismatch for {path}. Check the file before retrying.")
 
 
 def fetch(path: Path, url: str, sha256: str) -> None:

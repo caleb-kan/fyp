@@ -29,11 +29,6 @@ class RunsTest(unittest.TestCase):
         self.inputs.mkdir(parents=True)
         self.runs.mkdir()
 
-    def save_hits(self, name, hits):
-        (self.runs / name).mkdir()
-        write_hits(self.runs / name / "hits.csv", hits)
-        return self.runs / name
-
 
 class Pads:
     """Stand in for a MIDI port that receives messages as soon as it opens."""
@@ -104,7 +99,13 @@ class RecordTest(RunsTest):
         self.assertEqual(hits, [Hit(0.0, 36, 90), Hit(1.0, 41, 80)])
 
     def test_counts_possible_double_triggers(self):
-        hits = [Hit(0, 36), Hit(0.02, 41), Hit(0.03, 36), Hit(0.1, 41), Hit(0.13, 41)]
+        hits = [
+            Hit(0, 36, 64),
+            Hit(0.02, 41, 64),
+            Hit(0.03, 36, 64),
+            Hit(0.1, 41, 64),
+            Hit(0.13, 41, 64),
+        ]
         self.assertEqual(count_doubles(hits), 2)
 
     def test_rejects_a_missing_device_or_an_empty_take(self):
@@ -185,8 +186,11 @@ class SyncTest(RunsTest):
             Hit(1.002 * touch, 40 if touch == self.OTHER_PAD else 36, 50 + number)
             for number, touch in enumerate(self.touches)
         ]
-        self.save_hits(
-            "midi", [hit._replace(time_s=hit.time_s - hits[0].time_s) for hit in hits]
+        start = hits[0].time_s
+        (self.runs / "midi").mkdir()
+        write_hits(
+            self.runs / "midi" / "hits.csv",
+            [hit._replace(time_s=hit.time_s - start) for hit in hits],
         )
         return video
 
@@ -269,21 +273,21 @@ class SyncTest(RunsTest):
         self.assertEqual(self.sync(video, first_hit=0.05).checked, 5)
 
     def test_a_take_needs_two_then_three_slow_hits_on_one_pad(self):
-        slow = [Hit(time, 36) for time in (0, 0.5, 1.5, 2, 2.5)]
-        played = [Hit(4 + 0.2 * number, 36 + number % 2) for number in range(10)]
+        slow = [Hit(time, 36, 64) for time in (0, 0.5, 1.5, 2, 2.5)]
+        played = [Hit(4 + 0.2 * number, 36 + number % 2, 64) for number in range(10)]
         end = [hit._replace(time_s=hit.time_s + 8) for hit in slow]
         take = [*slow, *played, *end]
         self.assertEqual(split_take(take), ([*slow, *end], played[::2]))
         for name, hits in {
-            "stray touch": [Hit(-1, 41), *take],
-            "sync pad touched before": [Hit(-1, 36), *take],
-            "sync pad touched in the first pause": sorted([*take, Hit(1.16, 36)]),
-            "sync pad touched in the last pause": sorted([*take, Hit(8.84, 36)]),
-            "sync pad touched after": [*take, Hit(12, 36)],
-            "missed slow hit": [*slow[:2], *slow[3:], Hit(3.5, 36), *played, *end],
-            "double trigger": [*slow, *played, end[0], Hit(8.02, 36), *end[1:]],
-            "even start": [*(Hit(number / 2, 36) for number in range(5)), *played, *end],
-            "even end": [*slow, *played, *(Hit(8 + number / 2, 36) for number in range(5))],
+            "stray touch": [Hit(-1, 41, 64), *take],
+            "sync pad touched before": [Hit(-1, 36, 64), *take],
+            "sync pad touched in the first pause": sorted([*take, Hit(1.16, 36, 64)]),
+            "sync pad touched in the last pause": sorted([*take, Hit(8.84, 36, 64)]),
+            "sync pad touched after": [*take, Hit(12, 36, 64)],
+            "missed slow hit": [*slow[:2], *slow[3:], Hit(3.5, 36, 64), *played, *end],
+            "double trigger": [*slow, *played, end[0], Hit(8.02, 36, 64), *end[1:]],
+            "even start": [*(Hit(number / 2, 36, 64) for number in range(5)), *played, *end],
+            "even end": [*slow, *played, *(Hit(8 + number / 2, 36, 64) for number in range(5))],
             "different pads": [*slow, *played, *(hit._replace(pad=41) for hit in end)],
             "too little playing": [*slow, *played[:8], *end],
             "nothing": [],
