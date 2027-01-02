@@ -20,6 +20,11 @@ class EffectsTest(unittest.TestCase):
         expected = [[1, speed, 0], [2, speed, 0], [3, speed, 1], [4, speed, 0]]
         np.testing.assert_allclose(notes[1:5], expected)
 
+    def test_a_quick_repeat_comes_after_0_1_to_a_sixth_of_a_second(self):
+        played = [Hit(time, 60, 64) for time in (0, 1, 1.099, 2, 2.166, 3, 3.167)]
+        repeats = describe_notes(played)[:, 2]
+        np.testing.assert_array_equal(repeats, [0, 0, np.nan, 0, 1, 0, 0])
+
     def test_the_speed_is_the_same_at_both_ends_of_a_steady_recording(self):
         played = [Hit(number / 8, 60 + number % 2, 64) for number in range(400)]
         np.testing.assert_allclose(describe_notes(played)[:, 1], 8 / 4, rtol=0.06)

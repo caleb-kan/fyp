@@ -58,12 +58,12 @@ class Pads:
 
 
 class RecordTest(RunsTest):
-    def close_terminal(self, _):
+    def stop(self, _):
         # Let the recorder print the hits first.
         self.waits += 1
         if self.waits > 1:
-            # The recorder can get it twice, from the terminal and from uv.
-            signal.raise_signal(signal.SIGHUP)
+            # The recorder can get a second signal while it stops, such as from uv.
+            signal.raise_signal(signal.SIGINT)
             signal.raise_signal(signal.SIGHUP)
 
     def record(self, messages, times, device="MPD218"):
@@ -75,7 +75,7 @@ class RecordTest(RunsTest):
             patch("pad_hits.record.rtmidi.MidiIn", Pads),
             patch.object(Pads, "messages", messages),
             patch("pad_hits.record.time.perf_counter", side_effect=times),
-            patch("pad_hits.record.time.sleep", side_effect=self.close_terminal),
+            patch("pad_hits.record.time.sleep", side_effect=self.stop),
             redirect_stdout(io.StringIO()),
         ):
             record_hits(self.runs / "take", device)
