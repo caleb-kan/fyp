@@ -19,7 +19,7 @@ TOO_SOON_S = 0.1
 BLOCK_S = 10
 SAMPLES = 1000
 EFFECTS = ("20 more velocity", "4 more strikes per second", "quick repeat of the key")
-OUTCOMES = (*(f"% found within {ms} ms" for ms in TOLERANCES_MS), "ms late", "ms early or late")
+OUTCOMES = (*(f"% found within {ms} ms" for ms in TOLERANCES_MS), "ms late", "ms error")
 
 
 def describe_notes(played: list[Hit]) -> np.ndarray:
