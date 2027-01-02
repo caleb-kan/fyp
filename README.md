@@ -34,7 +34,7 @@ The next step is to record finger pads at 240 frames per second.
 
 ## Set up
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and FFmpeg 5.1
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and FFmpeg 6.0
 or newer, then run this from the root of the repository:
 
 ```sh
